@@ -106,24 +106,16 @@ private fun KidCard(m: Model, child: Child, modifier: Modifier, compact: Boolean
         if (next != null) Hint("Укладывать в ${next.at.hm(f.zone)}")
         Spacer(Modifier.weight(1f))
         fun label(action: String) = Modifier.fillMaxWidth().semantics { contentDescription = "$action • ${child.name}" }
-        val main = when { e == null -> "Уснул"; e.paused -> "Снова спит"; else -> "Проснулся" }
-        Action(main, label(main), true) {
-            val t = timestamp()
-            when {
-                e == null -> m.write(Event(child = child.id, kind = child.suggested(t.hm(f.zone)) ?: Kind.DAY, start = t))
-                e.paused -> m.write(e.copy(pauses = e.pauses.map { if (it.end == null) it.copy(end=t) else it }))
-                e.start == t -> m.edit(e)
-                else -> m.write(e.copy(end = t))
-            }
+        if (e == null) {
+            Action("Уснул", label("Уснул"), true) { m.sheet = Sheet.Sleep(listOf(child.id)) }
+        } else {
+            val main = if (e.paused) SleepAction.RESUME else SleepAction.WAKE
+            Action(main.label, label(main.label), true) { m.sheet = Sheet.SleepChange(e, main) }
+            if (e.kind == Kind.NIGHT) {
+                val secondary = if (e.paused) SleepAction.FINISH else SleepAction.PAUSE
+                Action(secondary.label, label(secondary.label)) { m.sheet = Sheet.SleepChange(e, secondary) }
+            } else Action("Изменить", label("Изменить")) { m.edit(e) }
         }
-        if (e == null) Action("Ранее", label("Ранее")) { m.sheet = Sheet.Sleep(listOf(child.id)) }
-        else if (e.kind == Kind.NIGHT) {
-            val action = if (e.paused) "Завершить сон" else "Пауза"
-            Action(action, label(action)) {
-                if (e.paused) m.write(e.copy(end = e.pauses.last().start, pauses = e.pauses.dropLast(1)))
-                else m.write(e.copy(pauses = e.pauses + Pause(timestamp())))
-            }
-        } else Action("Изменить", label("Изменить")) { m.edit(e) }
         Action("Еда", label("Еда")) { m.edit(child = child.id, kind = Kind.FEED) }
         HorizontalDivider()
         val values = listOf("Ночь" to duration(r.night), "День" to duration(r.day), "Всего" to duration(r.total),

@@ -12,6 +12,7 @@ enum class Page(val title: String) {
 sealed interface Sheet {
     data class Profile(val child: Child?) : Sheet
     data class Sleep(val ids: List<String>, val opened: Long = timestamp()) : Sheet
+    data class SleepChange(val event: Event, val action: SleepAction, val opened: Long = timestamp()) : Sheet
     data class Editor(val event: Event?, val child: String?, val kind: Kind, val date: LocalDate) : Sheet
 }
 

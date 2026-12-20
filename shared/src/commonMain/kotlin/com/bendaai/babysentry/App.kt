@@ -106,6 +106,7 @@ fun App(path: String, alerts: Alerts) {
                         TextButton({ dismiss = true }, Modifier.align(Alignment.End)) { Text("Закрыть ×") }
                         when (sheet) {
                             is Sheet.Profile -> ProfilesScreen(m, sheet.child)
+                            is Sheet.SleepChange -> SleepActionScreen(m, sheet)
                             is Sheet.Sleep -> SleepEntryScreen(m, sheet)
                             is Sheet.Editor -> EventEditorScreen(m, sheet)
                         }

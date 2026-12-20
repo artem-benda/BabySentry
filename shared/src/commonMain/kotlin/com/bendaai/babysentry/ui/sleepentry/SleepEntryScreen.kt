@@ -33,14 +33,8 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
         }
         Toggle("${c.symbol} ${c.name}", r.checked) { rows[i] = r.copy(checked = it) }
         if (r.checked) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(0, 5, 10, 15).forEach { offset ->
-                    val t = sheet.opened - offset * 60L
-                    Action(if (offset == 0) "Сейчас" else "−$offset мин", Modifier.weight(1f),
-                        primary = r.time == t.hm(f.zone) && r.date == f.today(t).toString()) { setTime(i,t) }
-                }
-            }
-            if (r.time.isBlank()) Hint("Частый выбор • −10 мин")
+            TimeChoices(sheet.opened, f.zone, "${r.date} ${r.time}") { setTime(i, it) }
+            Hint("Или укажите своё время")
             if (r.date == day.shift(-1).toString()) Text("Вчера · ${r.date}", color = c.tint())
             TemporalField("Дата • ГГГГ-ММ-ДД", r.date, TemporalFormat.DATE) { rows[i] = r.copy(date = it) }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -73,6 +67,25 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
                 val kind = requireNotNull(r.kind) { "${child.name} • Выберите дневной или ночной сон" }
                 Event(child = child.id, kind = kind, start = start)
             }, m.now)
+        }
+    }
+}
+
+@Composable
+fun SleepActionScreen(m: Model, sheet: Sheet.SleepChange) {
+    val zone = m.family.zone
+    val event = sheet.event
+    val finishing = sheet.action == SleepAction.FINISH
+    val initial = if (finishing) event.pauses.first { it.end == null }.start else sheet.opened
+    var value by remember(sheet) { mutableStateOf(initial.stamp(zone)) }
+    Heading("${m.family.children.first { it.id == event.child }.name} • ${sheet.action.label}")
+    if (finishing) Hint("Текущая пауза будет заменена окончанием сна. По умолчанию выбрано начало паузы.")
+    EventTimeField("Время события", sheet.opened, zone, value) { value = it }
+    Action("Сохранить", Modifier.fillMaxWidth(), true) {
+        m.save { family ->
+            val preset = eventTimes(sheet.opened).firstOrNull { it.stamp(zone) == value }
+            val time = value.parse(zone, "Время события", if (finishing && value == initial.stamp(zone)) initial else preset)
+            family.change(listOf(sheet.action.applyTo(event, time)), m.now)
         }
     }
 }

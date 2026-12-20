@@ -10,21 +10,15 @@ import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import kotlinx.datetime.*
 
-private fun Long.stamp(zone: TimeZone) = local(zone).date.toString() + " " + hm(zone)
-private fun String.parse(zone: TimeZone, field: String, old: Long? = null): Long {
-    if (old != null && old.stamp(zone) == this) return old
-    val date = parseDate(substringBefore(' '), field)
-    return date.at(substringAfter(' ', ""), zone, field)
-}
-
 @Composable
 fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     val f = m.family
     val z = f.zone
     val old = sheet.event
+    val opened = remember(sheet) { timestamp() }
     var child by remember { mutableStateOf(old?.child ?: sheet.child ?: f.children.singleOrNull()?.id) }
     var kind by remember { mutableStateOf(old?.kind ?: sheet.kind) }
-    var start by remember { mutableStateOf(old?.start?.stamp(z) ?: "${sheet.date} ${timestamp().hm(z)}") }
+    var start by remember { mutableStateOf(old?.start?.stamp(z) ?: "${sheet.date} ${opened.hm(z)}") }
     var end by remember { mutableStateOf(old?.end?.stamp(z).orEmpty()) }
     var title by remember { mutableStateOf(old?.title.orEmpty()) }
     var note by remember { mutableStateOf(old?.note.orEmpty()) }
@@ -45,16 +39,16 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     val c = f.children.find { it.id == child } ?: return
     Choices(Kind.entries.map { it.label },kind.ordinal) { kind = Kind.entries[it] }
     Hint("Формат • ГГГГ-ММ-ДД ЧЧ:ММ")
-    TemporalField("Начало", start, TemporalFormat.DATE_TIME) { start = it }
-    if (kind != Kind.FEED) TemporalField("Конец • необязательно", end, TemporalFormat.DATE_TIME) { end = it }
+    EventTimeField("Начало", opened, z, start) { start = it }
+    if (kind != Kind.FEED) EventTimeField("Конец • необязательно", opened, z, end) { end = it }
     when (kind) {
         Kind.NIGHT -> {
             pauses.forEachIndexed { index, p ->
-                TemporalField("Пауза ${index+1} • начало", p.first, TemporalFormat.DATE_TIME) { pauses[index] = p.copy(first = it) }
-                TemporalField("Снова спит • время", p.second, TemporalFormat.DATE_TIME) { pauses[index] = p.copy(second = it) }
+                EventTimeField("Пауза ${index+1} • начало", opened, z, p.first) { pauses[index] = p.copy(first = it) }
+                EventTimeField("Снова спит • время", opened, z, p.second) { pauses[index] = p.copy(second = it) }
                 TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
             }
-            Action("＋ Пробуждение") { pauses.add(start to "") }
+            Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
         }
         Kind.DAY -> Unit
         Kind.ACTIVITY -> {
