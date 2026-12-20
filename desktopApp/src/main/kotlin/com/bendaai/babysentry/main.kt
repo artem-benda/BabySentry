@@ -1,13 +1,57 @@
 package com.bendaai.babysentry
 
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.navigation.Alerts
+import java.io.File
+import java.util.Timer
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
+import kotlin.concurrent.schedule
+
+private class DesktopAlerts : Alerts {
+    private val timer = Timer(true)
+    private var jobs = listOf<java.util.TimerTask>()
+    private var action: ((List<String>, Boolean) -> Unit)? = null
+    override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
+        action = handler
+    }
+
+    override fun replace(reminders: List<Reminder>) {
+        jobs.forEach { it.cancel() }
+        jobs = reminders.map { reminder ->
+            timer.schedule(((reminder.at - timestamp()) * 1000).coerceAtLeast(0)) {
+                SwingUtilities.invokeLater {
+                    val result = JOptionPane.showOptionDialog(null, "Пора готовиться ко сну • ${reminder.names}",
+                        "BabySentry", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null,
+                        arrayOf("Уснул", "Через 10 минут", "Закрыть"), null)
+                    if (result in 0..1) action?.invoke(reminder.ids, result == 1)
+                }
+            }
+        }
+    }
+
+    fun close() = timer.cancel()
+}
 
 fun main() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "BabySentry",
-    ) {
-        App()
+    val alerts = remember { DesktopAlerts() }
+    val path = remember {
+        val folder = File(System.getProperty("user.home"),".babysentry")
+        folder.mkdirs()
+        File(folder,"family.db").absolutePath
+    }
+    DisposableEffect(Unit) { onDispose { alerts.close() } }
+    val icon = remember {
+        val bytes = DesktopAlerts::class.java.getResource("/babysentry.png")!!.readBytes()
+        BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
+    }
+    Window(onCloseRequest = ::exitApplication, title = "BabySentry", icon = icon) {
+        App(path,alerts)
     }
 }

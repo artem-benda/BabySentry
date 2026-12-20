@@ -23,6 +23,9 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.bendaai.babysentry"
             packageVersion = "1.0.0"
+            linux { iconFile.set(project.file("src/main/resources/babysentry.png")) }
+            windows { iconFile.set(project.file("src/main/resources/babysentry.ico")) }
+            macOS { iconFile.set(project.file("src/main/resources/babysentry.icns")) }
         }
     }
 }

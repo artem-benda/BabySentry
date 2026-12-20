@@ -1,36 +1,25 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
-
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
-
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
-
-### Running the apps
-
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
-
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
-
-### Running tests
-
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
-
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
-
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
 # BabySentry
+
+Локальный дневник сна, питания и активностей для семьи с одним, двумя или тремя детьми. Реализация на Kotlin Multiplatform, Compose Multiplatform, Navigation 3 и SQLite.
+
+[ТЗ](docs/BabySentry-MVP.md) · [Спецификация](docs/BabySentry-Spec.md) · [Прототип](docs/BabySentry.html)
+
+## Запуск
+
+- Desktop JVM — `./gradlew :desktopApp:run`.
+- Android — `./gradlew :androidApp:assembleDebug` либо конфигурация androidApp в Android Studio.
+- iOS — открыть `iosApp/iosApp.xcodeproj` на Mac и запустить приложение в Xcode.
+
+При первом запуске выберите количество детей, введите имена и даты рождения в формате ГГГГ-ММ-ДД. Для автоматического выбора вида сна задайте отбой и подъём в формате ЧЧ:ММ. Интервалы напоминаний задаются отдельно в профиле. Уведомления мобильных систем зависят от разрешений и планировщика ОС, на Desktop приложение должно оставаться открытым.
+
+Дневник хранится на устройстве. Путь для Desktop — `~/.babysentry/family.db`. В настройках можно удалить все данные. Синхронизация между устройствами в эту версию не входит.
+
+## Проверка
+
+- `./gradlew :shared:jvmTest :shared:testAndroidHostTest` — общие расчёты и тесты хранилища JVM.
+- `./gradlew :shared:iosSimulatorArm64Test` — тесты симулятора iOS на Mac с Apple silicon.
+- Для ручной проверки выполните сценарии A01–A12 из спецификации. Проверьте согласие на уведомления и отказ, переход через полночь, закрытие и повторный запуск с активными таймерами.
+
+## Код
+
+В `shared/src/commonMain/kotlin/com/bendaai/babysentry/` расположены расчёты в `domain/sleep`, SQLite в `data`, маршруты и состояние в `navigation`, отдельные пакеты экранов в `ui`. Платформенные точки входа отвечают за путь к базе и системные напоминания. Версия схемы SQLite — 2. Миграция переносит подтверждения из метаданных семьи в таблицу с границами отчётных периодов.

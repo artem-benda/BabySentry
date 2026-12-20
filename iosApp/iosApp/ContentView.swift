@@ -1,18 +1,84 @@
 import UIKit
 import SwiftUI
 import Shared
+import UserNotifications
 
-struct ComposeView: UIViewControllerRepresentable {
-    func makeUIViewController(context: Self.Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = BedtimeNotifications()
+    private let center = UNUserNotificationCenter.current()
+    lazy var bridge = IosAlerts(requestPermission: { [weak self] in
+        self?.center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }, update: { [weak self] reminders in
+        self?.replace(reminders)
+    })
+
+    override init() {
+        super.init()
+        center.delegate = self
+        let sleep = UNNotificationAction(identifier: "sleep", title: "Уснул", options: .foreground)
+        let snooze = UNNotificationAction(identifier: "snooze", title: "Через 10 минут", options: .foreground)
+        center.setNotificationCategories([UNNotificationCategory(identifier: "bedtime",
+            actions: [sleep, snooze], intentIdentifiers: [], options: [])])
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {}
+    private func replace(_ reminders: [Reminder]) {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        for reminder in reminders {
+            let content = UNMutableNotificationContent()
+            content.title = "Пора готовиться ко сну"
+            content.body = reminder.names
+            content.sound = .default
+            content.categoryIdentifier = "bedtime"
+            content.userInfo = ["ids": reminder.ids]
+            let delay = TimeInterval(reminder.at) - Date().timeIntervalSince1970
+            guard delay > 0 else { continue }
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+            center.add(UNNotificationRequest(identifier: String(reminder.at), content: content, trigger: trigger))
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completion([.banner, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completion: @escaping () -> Void) {
+        let ids = response.notification.request.content.userInfo["ids"] as? [String] ?? []
+        DispatchQueue.main.async {
+            self.bridge.respond(ids: ids, snooze: response.actionIdentifier == "snooze")
+            completion()
+        }
+    }
+}
+
+struct ComposeView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var local = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try local.setResourceValues(values)
+            return MainViewControllerKt.MainViewController(path: directory.appendingPathComponent("family.db").path,
+                alerts: BedtimeNotifications.shared.bridge)
+        } catch {
+            let controller = UIViewController()
+            let label = UILabel()
+            label.text = "Не удалось открыть хранилище"
+            label.textAlignment = .center
+            controller.view = label
+            return controller
+        }
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 struct ContentView: View {
     var body: some View {
-        ComposeView()
-            .ignoresSafeArea()
+        ComposeView().ignoresSafeArea()
     }
 }

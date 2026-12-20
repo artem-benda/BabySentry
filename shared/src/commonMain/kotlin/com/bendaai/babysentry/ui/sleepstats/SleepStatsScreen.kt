@@ -1,0 +1,174 @@
+package com.bendaai.babysentry.ui.sleepstats
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.navigation.*
+import com.bendaai.babysentry.ui.components.*
+
+private val metrics = listOf("Всего за сутки","Дневной сон","Ночной сон","Дневные сны")
+private fun format(value: Int, metric: Int) = if (metric == 3) "$value" else duration(value * 60L)
+
+@Composable
+fun SleepStatsScreen(m: Model) {
+    val f = m.family
+    val current = f.reportDate(m.now)
+    val dates = (1-m.days..0).map { m.reportDate.shift(it) }
+    val selected = if (m.selected in dates) m.selected else dates.last()
+    val reports = remember(f,dates,m.now / 60) {
+        f.children.associateWith { c -> dates.map { f.report(c,it,m.now) } }
+    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(m.days) { scroll.scrollTo(scroll.maxValue) }
+    Heading("Статистика сна")
+    val periods = listOf(1,7,30)
+    Choices(listOf("День","7 дней","30 дней"),periods.indexOf(m.days)) {
+        m.days = periods[it]
+        m.selected = m.reportDate
+    }
+    DateLine(m.reportDate,current) { m.reportDate = it; m.selected = it }
+    Hint("Выбрано • ${selected.shift(-1)} 18:00 — $selected 18:00")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 600.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            reports.forEach { (c,rows) ->
+                val r = rows.first { it.date == selected }
+                Panel(Modifier.weight(1f),compact) {
+                    Text("${c.symbol} ${c.name}", color = c.tint())
+                    Heading(duration(r.total))
+                    Hint(r.status)
+                    if (c.compare) {
+                        val evaluated = rows.count { it.evaluated }
+                        if (evaluated > 0) Hint("В диапазоне ${rows.count { it.within }} из $evaluated")
+                        val debt = f.debt(c,selected,m.now)
+                        if (debt.isNotEmpty()) Hint("Недобор ${duration(debt.sum())} за ${debt.size} из 3 суток")
+                    }
+                    if (r.finished && selected.toString() >= c.birth) {
+                        Action(if (r.confirmed) "Проверено" else "Проверить") {
+                            m.selected = selected
+                            m.stack.add(Page.REPORT)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Action("Открыть записи за $selected") {
+        m.selected = selected
+        m.stack.add(Page.REPORT)
+    }
+    Hint("Штриховка • неполные данные. Полоса или пунктир • ориентир. Нажмите на дату для подробностей.")
+    metrics.forEachIndexed { metric,title ->
+        Panel {
+            Heading(title)
+            val limit = maxOf(listOf(1440f,600f,840f,5f)[metric],
+                reports.values.flatten().maxOfOrNull { it.value(metric) } ?: 0f)
+            val line = colors.onSurface
+            if (metric == 0) Hint("Тёмная часть столбца — ночь, светлая — день")
+            if (m.days > 1) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val cell = maxOf(maxWidth/m.days, if (f.children.size == 3) 56.dp else 42.dp)
+                    Row(Modifier.horizontalScroll(scroll)) {
+                        dates.forEachIndexed { index,date ->
+                            Column(Modifier.width(cell).background(if (selected == date) colors.surfaceVariant else Color.Transparent)
+                                .clickable { m.selected = date }.padding(3.dp)) {
+                                Row(Modifier.height(128.dp),horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    reports.forEach { (c,rows) ->
+                                        val r = rows[index]
+                                        val tint = c.tint()
+                                        val ref = reference(r.age,metric)
+                                        val text = "${c.name} $date " + if (r.hasSleep)
+                                            format(r.value(metric).toInt(),metric) else "нет записей"
+                                        Canvas(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }) {
+                                            val unit = size.height / limit
+                                            val height = r.value(metric)*unit
+                                            val top = size.height-height
+                                            if (r.hasSleep) {
+                                                drawRect(tint, Offset(0f,top), Size(size.width,height))
+                                                if (metric == 0) drawRect(tint.copy(alpha=.6f).compositeOver(Color.Black),
+                                                    Offset(0f,size.height-r.night/60f*unit),Size(size.width,r.night/60f*unit))
+                                                if (!r.finished || !r.confirmed) {
+                                                    var y = top
+                                                    while (y < size.height-4.dp.toPx()) {
+                                                        drawLine(Color.Black.copy(alpha=.34f),Offset(0f,y+4.dp.toPx()),Offset(size.width,y),2f)
+                                                        y += 6.dp.toPx()
+                                                    }
+                                                }
+                                            }
+                                            if (ref != null) {
+                                                val low = size.height - ref.low*unit
+                                                drawRect(tint.copy(alpha=.32f), Offset(0f,size.height-ref.high*unit),
+                                                    Size(size.width,(ref.high-ref.low)*unit))
+                                                drawLine(line, Offset(0f,low),Offset(size.width,low),3f,
+                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f,3f)))
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(date.toString().takeLast(2), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            reports.forEach { (c,rows) ->
+                val r = rows.first { it.date == selected }
+                val ref = reference(r.age,metric)
+                val value = r.value(metric)
+                Text("${c.symbol} ${c.name} · " + if (r.hasSleep) format(value.toInt(),metric) else "Нет записей", color = c.tint())
+                if (m.days == 1) {
+                    val tint = c.tint()
+                    val marker = colors.onSurface
+                    Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                        drawRect(tint.copy(alpha=.15f))
+                        if (r.hasSleep) {
+                            val right = size.width*value/limit
+                            drawRect(tint,size = Size(right,size.height))
+                            if (metric == 0) drawRect(tint.copy(alpha=.6f).compositeOver(Color.Black),
+                                size = Size(size.width*r.night/60f/limit,size.height))
+                            if (!r.finished || !r.confirmed) {
+                                var x = 0f
+                                while (x < right) {
+                                    drawLine(Color.Black.copy(alpha=.34f),Offset(x,size.height),Offset(minOf(x+8f,right),0f),2f)
+                                    x += 8.dp.toPx()
+                                }
+                            }
+                        }
+                        if (ref != null) {
+                            val x = size.width*ref.low/limit
+                            drawRect(marker.copy(alpha=.28f), Offset(x,0f), Size(size.width*(ref.high-ref.low)/limit,size.height))
+                            drawLine(marker,Offset(x,0f),Offset(x,size.height),3f)
+                        }
+                    }
+                }
+                if (ref != null) {
+                    val range = format(ref.low,metric) + if (ref.low == ref.high) "" else " – "+format(ref.high,metric)
+                    val compare = when {
+                        metric == 0 || !r.hasSleep -> ""
+                        value < ref.low -> " · меньше"
+                        value > ref.high -> " · больше"
+                        else -> " · совпадает"
+                    }
+                    Hint("Ориентир от ${ref.month} мес. · $range$compare")
+                }
+            }
+        }
+    }
+    val uri = LocalUriHandler.current
+    Hint("Источники • распределение сна и число эпизодов приблизительны. Приложение не ставит диагнозов.")
+    listOf(
+        "ВОЗ • длительность сна" to "https://iris.who.int/bitstream/handle/10665/382855/WHO-EURO-2025-12067-51839-79447-eng.pdf?sequence=1#page=137",
+        "CHOP • день и ночь" to "https://www.chop.edu/primary-care/infant-sleep",
+        "HSE • дневные сны" to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
+        "HSE • от 6 месяцев" to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"
+    ).forEach { (label,url) -> TextButton({ uri.openUri(url) }) { Text(label) } }
+}
