@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bendaai.babysentry.domain.sleep.*
@@ -20,7 +21,10 @@ import com.bendaai.babysentry.ui.components.*
 fun TodayScreen(m: Model, wide: Boolean) {
     val f = m.family
     val date = f.today(m.now)
-    val next = runCatching { f.schedule(m.now).firstOrNull() }.getOrNull()
+    val forecasts = remember(f) { f.children.associateWith { f.forecast(it) } }
+    val next = forecasts.mapNotNull { (child, window) ->
+        window?.takeIf { it.pending(m.now) }?.let { child to it }
+    }.minByOrNull { it.second.start }
     val quiet = f.children.all { f.active(it) != null }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
@@ -54,20 +58,20 @@ fun TodayScreen(m: Model, wide: Boolean) {
         }
         Column(Modifier.padding(start=16.dp, end=92.dp, top=24.dp, bottom=24.dp)) {
             Text(when {
+                next != null -> next.second.title
                 quiet -> "Тихий час"
-                next != null -> "Ближайшее укладывание"
                 else -> "Режим семьи"
             }, fontSize = 21.sp, color = Color.White)
             Text(when {
+                next != null -> "${next.first.name} · ${next.second.range(f)}"
                 quiet -> "Все малыши спят"
-                next != null -> "${next.names} · ${next.at.hm(f.zone)}"
                 else -> "Настроить напоминания ›"
             }, color = Color(0xffdce1ff))
         }
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         f.children.forEach { child ->
-            KidCard(m, child, Modifier.weight(1f).fillMaxHeight(), !wide)
+            KidCard(m, child, forecasts[child], Modifier.weight(1f).fillMaxHeight(), !wide)
         }
     }
     if (wide) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -79,13 +83,26 @@ fun TodayScreen(m: Model, wide: Boolean) {
     }
 }
 
+private val SleepWindow.title get() = if (waking) "Пробуждение" else "Укладывать"
+
+private fun SleepWindow.range(family: Family): String {
+    val from = start.hm(family.zone)
+    val to = end.hm(family.zone)
+    return if (from == to) from else "$from–\u200B$to"
+}
+
+private fun SleepWindow.countdown(now: Long): String = when {
+    !pending(now) -> "Позже прогноза"
+    now / 60 >= start / 60 -> "Сейчас"
+    else -> "Через ${duration((start / 60 - now / 60) * 60)}"
+}
+
 @Composable
-private fun KidCard(m: Model, child: Child, modifier: Modifier, compact: Boolean) {
+private fun KidCard(m: Model, child: Child, window: SleepWindow?, modifier: Modifier, compact: Boolean) {
     val f = m.family
     val e = f.active(child)
     val last = f.last(child)
-    val r = f.report(child, f.today(m.now), m.now)
-    val next = runCatching { f.schedule(m.now).find { child.id in it.ids } }.getOrNull()
+    val r = f.currentReport(child, m.now)
     val tint = child.tint()
     val state = when {
         e?.paused == true -> "Пауза с " + e.pauses.last().start.hm(f.zone)
@@ -103,7 +120,25 @@ private fun KidCard(m: Model, child: Child, modifier: Modifier, compact: Boolean
             else -> "—"
         }, fontSize = if (compact) 24.sp else 32.sp, lineHeight = 32.sp)
         Hint(state)
-        if (next != null) Hint("Укладывать в ${next.at.hm(f.zone)}")
+        if (window != null) {
+            Column(
+                Modifier.fillMaxWidth().background(tint.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                    .padding(if (compact) 6.dp else 12.dp)
+            ) {
+                Text(window.title, color = tint, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(
+                    window.range(f), color = tint, fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 16.sp else 22.sp
+                )
+                Hint(window.countdown(m.now))
+            }
+        } else if (e != null && !e.paused) {
+            Hint("Для прогноза нужны 3 сна того же типа")
+        }
+        HorizontalDivider()
+        for (metric in listOf(0, 2, 1, 3)) {
+            SleepMetric(r, metric, tint)
+        }
         Spacer(Modifier.weight(1f))
         fun label(action: String) = Modifier.fillMaxWidth().semantics { contentDescription = "$action • ${child.name}" }
         if (e == null) {
@@ -117,18 +152,6 @@ private fun KidCard(m: Model, child: Child, modifier: Modifier, compact: Boolean
             } else Action("Изменить", label("Изменить")) { m.edit(e) }
         }
         Action("Еда", label("Еда")) { m.edit(child = child.id, kind = Kind.FEED) }
-        HorizontalDivider()
-        val values = listOf("Ночь" to duration(r.night), "День" to duration(r.day), "Всего" to duration(r.total),
-            "Снов" to r.count.toString())
-        if (compact) {
-            values.forEach { (name,value) ->
-                Column { Hint(name); Text(value, fontSize = 14.sp) }
-            }
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                values.forEach { (name,value) -> Column { Hint(name); Text(value, fontSize = 14.sp) } }
-            }
-        }
     }
 }
 

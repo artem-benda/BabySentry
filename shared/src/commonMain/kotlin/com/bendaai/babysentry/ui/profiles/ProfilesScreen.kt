@@ -16,7 +16,7 @@ fun ProfilesScreen(m: Model, existing: Child?) {
     val drafts = remember {
         (0..2).map { slot -> existing ?: Child(name = "", birth = "", slot = slot) }.toMutableStateList()
     }
-    val awake = remember { drafts.map { it.awake.takeIf { n -> n > 0 }?.toString().orEmpty() }.toMutableStateList() }
+    val awake = remember { drafts.map { it.awakeMinutes.toString() }.toMutableStateList() }
     val prepare = remember { drafts.map { it.prepare.toString() }.toMutableStateList() }
     var count by remember { mutableIntStateOf(1) }
     val start = existing?.slot ?: (0..2).first { slot -> family.children.none { it.slot == slot } }
@@ -48,8 +48,9 @@ fun ProfilesScreen(m: Model, existing: Child?) {
                 TemporalField("Отбой", c.bedtime, TemporalFormat.TIME, Modifier.weight(1f)) { drafts[slot] = c.copy(bedtime = it) }
                 TemporalField("Подъём", c.rise, TemporalFormat.TIME, Modifier.weight(1f)) { drafts[slot] = c.copy(rise = it) }
             }
+            Field("Рекомендуемое бодрствование, мин", awake[slot]) { awake[slot] = it }
+            Hint("Укладывание ±15 минут от ориентира. Пробуждение — по истории минимум трёх снов того же типа.")
             if (c.reminders) {
-                Field("Бодрствование, мин", awake[slot]) { awake[slot] = it }
                 Field("Подготовка, мин", prepare[slot]) { prepare[slot] = it }
             }
             HorizontalDivider()
@@ -59,9 +60,9 @@ fun ProfilesScreen(m: Model, existing: Child?) {
                 val updated = drafts.subList(start, start + count).map { child ->
                     val c = child.copy(name = child.name.trim())
                     val label = c.name.ifBlank { "Ребёнок ${c.slot + 1}" }
-                    if (!c.reminders) c else c.copy(
+                    c.copy(
                         awake = parseMinutes(awake[c.slot], "$label • Бодрствование"),
-                        prepare = parseMinutes(prepare[c.slot].ifBlank { "0" }, "$label • Подготовка", allowZero = true),
+                        prepare = if (!c.reminders) c.prepare else parseMinutes(prepare[c.slot].ifBlank { "0" }, "$label • Подготовка", allowZero = true),
                     )
                 }
                 f.copy(children = (f.children.filterNot { it.id == existing?.id } + updated).sortedBy { it.slot })

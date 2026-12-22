@@ -44,7 +44,7 @@ fun SleepStatsScreen(m: Model) {
                 val r = rows.first { it.date == selected }
                 Panel(Modifier.weight(1f),compact) {
                     Text("${c.symbol} ${c.name}", color = c.tint())
-                    Heading(duration(r.total))
+                    SleepMetric(r, 0, c.tint())
                     Hint(r.status)
                     if (c.compare) {
                         val evaluated = rows.count { it.evaluated }
@@ -151,7 +151,7 @@ fun SleepStatsScreen(m: Model) {
                     }
                 }
                 if (ref != null) {
-                    val range = format(ref.low,metric) + if (ref.low == ref.high) "" else " – "+format(ref.high,metric)
+                    val range = ref.caption(metric)
                     val compare = when {
                         metric == 0 || !r.hasSleep -> ""
                         value < ref.low -> " · меньше"

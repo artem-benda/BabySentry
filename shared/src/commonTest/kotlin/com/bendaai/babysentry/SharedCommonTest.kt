@@ -1,6 +1,7 @@
 package com.bendaai.babysentry
 
 import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.ui.components.caption
 import kotlinx.datetime.*
 import kotlin.test.*
 
@@ -12,6 +13,24 @@ class SharedCommonTest {
     private fun at(time: String, days: Int = 0) = date.shift(days).at(time,f.zone)
     private fun sleep(start: Long, end: Long? = null, child: Child = a, kind: Kind = Kind.DAY) =
         Event(child = child.id, kind = kind, start = start, end = end)
+
+    @Test fun currentReportUsesNewWindowAfterSixPm() {
+        val family = f.copy(events = listOf(sleep(at("17:30"), kind = Kind.NIGHT)))
+        assertEquals(date, family.currentReport(a, at("17:59")).date)
+        assertEquals(0L, family.currentReport(a, at("18:00")).total)
+        val current = family.currentReport(a, at("18:15"))
+        assertEquals(date.shift(1), current.date)
+        assertEquals(900L, current.night)
+        assertNull(family.currentReport(a.copy(compare = false), at("18:15")).target)
+    }
+
+    @Test fun sleepReferenceCaptionsUseHoursMinutesAndCounts() {
+        assertEquals("12–16 ч", reference(6, 0)!!.caption(0))
+        assertEquals("≈ 4 ч", reference(6, 1)!!.caption(1))
+        assertEquals("≈ 10 ч", reference(6, 2)!!.caption(2))
+        assertEquals("≈ 150 мин", reference(18, 1)!!.caption(1))
+        assertEquals("1–2", reference(12, 3)!!.caption(3))
+    }
 
     @Test fun delayedTwinsAndRecovery() {
         val opened = at("14:20")

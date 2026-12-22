@@ -56,6 +56,8 @@ data class Report(
     }
 }
 
+fun Family.currentReport(child: Child, now: Long) = report(child, reportDate(now), now)
+
 fun Family.report(c: Child, date: LocalDate, now: Long): Report {
     val (start, end) = bounds(date)
     var day = 0L
