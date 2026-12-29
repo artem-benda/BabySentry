@@ -1,6 +1,10 @@
 package com.bendaai.babysentry
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +34,7 @@ import babysentry.shared.generated.resources.babysentry
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-fun App(path: String, alerts: Alerts) {
+fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
     val db = remember { Database(path) }
     DisposableEffect(db) { onDispose { db.close() } }
     val m = remember { Model(db, alerts) }
@@ -63,12 +67,20 @@ fun App(path: String, alerts: Alerts) {
             }
         }
     }
+    MotionProvider(m.family.animations && !reduceMotion) {
+        FamilyContent(m)
+    }
+}
+
+@Composable
+private fun FamilyContent(m: Model) {
+    val motion = LocalMotion.current
     MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val wide = maxWidth > 860.dp * LocalDensity.current.fontScale
                 if (m.family.children.isEmpty()) {
-                    Column(Modifier.widthIn(max = 540.dp).verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    Column(Modifier.widthIn(max = 540.dp).appear().verticalScroll(rememberScrollState()).padding(20.dp)) {
                         ProfilesScreen(m, null)
                     }
                 } else Column(Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
@@ -81,21 +93,28 @@ fun App(path: String, alerts: Alerts) {
                         if (wide) Tabs(m)
                         if (wide) Action("＋ Добавить", primary = true) { m.edit() }
                     }
-                    m.warning?.let { Hint(it) }
+                    m.warning?.let { ChangingText(it) { message -> Hint(message) } }
                     m.quickStart?.let { event ->
                         val name = m.family.children.first { it.id == event.child }.name
                         TextButton({ m.undoStart() },
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Modifier.appear(event.id, distance = (-8).dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                             Text("$name · ${event.kind.label} с ${event.start.hm(m.family.zone)} · Отменить")
                         }
                     }
                     m.undo?.let { event ->
-                        TextButton({ m.write(event) }) { Text("Запись удалена • Отменить") }
+                        TextButton({ m.write(event) }, Modifier.appear(event.id, distance = (-8).dp)) { Text("Запись удалена • Отменить") }
                     }
                     NavDisplay(backStack = m.stack, modifier = Modifier.weight(1f),
+                        transitionSpec = {
+                            val from = initialState.entries.lastOrNull()?.contentKey
+                            val to = targetState.entries.lastOrNull()?.contentKey
+                            val forward = Page.entries.indexOfFirst { it.name == to } > Page.entries.indexOfFirst { it.name == from }
+                            pageTransition(motion, if (forward) 1 else -1)
+                        },
+                        popTransitionSpec = { pageTransition(motion, -1) },
                         onBack = { if (m.stack.size > 1) m.stack.removeAt(m.stack.lastIndex) },
                         entryProvider = { page -> NavEntry(page, contentKey = page.name) {
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                            Column(Modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState()).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 when (page) {
                                     Page.TODAY -> TodayScreen(m, wide)
@@ -116,7 +135,7 @@ fun App(path: String, alerts: Alerts) {
             var dismiss by remember(sheet) { mutableStateOf(false) }
             Dialog({ dismiss = true }, DialogProperties(usePlatformDefaultWidth = false)) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
-                    Panel(Modifier.widthIn(max = 540.dp).verticalScroll(rememberScrollState())) {
+                    Panel(Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp).verticalScroll(rememberScrollState())) {
                         TextButton({ dismiss = true }, Modifier.align(Alignment.End)) { Text("Закрыть ×") }
                         when (sheet) {
                             is Sheet.Profile -> ProfilesScreen(m, sheet.child)
@@ -143,10 +162,22 @@ private fun Tabs(m: Model, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
         Page.entries.take(4).forEach { page ->
             val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT
+            val motion = LocalMotion.current
+            val focus = animateFloatAsState(if (selected) 1f else 0f, if (motion) tween(230) else snap(), label = "Вкладка")
+            val tint by animateColorAsState(if (selected) colors.primary else colors.onSurfaceVariant,
+                if (motion) tween(180) else snap(), label = "Цвет вкладки")
             TextButton({ m.tab(page) }, Modifier.semantics { this.selected = selected; role = Role.Tab }, contentPadding = PaddingValues(4.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val tint = if (selected) colors.primary else colors.onSurfaceVariant
-                    Text(listOf("☾", "▤", "▥", "⚙")[page.ordinal], Modifier.clearAndSetSemantics {}, color = tint)
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp, 24.dp).graphicsLayer {
+                            alpha = focus.value
+                            scaleX = 0.4f + 0.6f * focus.value
+                        }.background(colors.primary.copy(alpha = 0.16f), CircleShape))
+                        Text(listOf("☾", "▤", "▥", "⚙")[page.ordinal], Modifier.graphicsLayer {
+                            scaleX = 1f + 0.12f * focus.value
+                            scaleY = scaleX
+                        }.clearAndSetSemantics {}, color = tint)
+                    }
                     Text(page.title, color = tint, style = MaterialTheme.typography.labelMedium)
                 }
             }

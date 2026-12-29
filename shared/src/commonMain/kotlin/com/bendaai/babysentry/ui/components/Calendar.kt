@@ -30,7 +30,7 @@ internal fun CalendarDialog(
     val next = month.plus(1, DateTimeUnit.MONTH)
     val marks = remember(month, marked) { marked?.invoke(month, next).orEmpty() }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-        Panel(Modifier.widthIn(max = 440.dp).verticalScroll(rememberScrollState()), compact = true) {
+        Panel(Modifier.widthIn(max = 440.dp).appear().verticalScroll(rememberScrollState()), compact = true) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Action("− год", enabled = month.year > 1) { month = month.minus(1, DateTimeUnit.YEAR) }
                 Action("‹", Modifier.semantics { contentDescription = "Предыдущий месяц" },
@@ -40,7 +40,7 @@ internal fun CalendarDialog(
                     month = minOf(month.plus(1, DateTimeUnit.YEAR), limit.shift(1 - limit.day))
                 }
             }
-            Heading("${months[month.month.ordinal]} ${month.year}")
+            ChangingText(month) { Heading("${months[it.month.ordinal]} ${it.year}") }
             Row {
                 for (day in listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Hint(day) }
@@ -48,7 +48,7 @@ internal fun CalendarDialog(
             }
             val offset = month.dayOfWeek.ordinal
             repeat((offset + month.daysUntil(next) + 6) / 7) { week ->
-                Row {
+                Row(Modifier.appear(month, delay = week * 18, distance = 6.dp)) {
                     repeat(7) { index ->
                         val d = month.shift(7 * week + index - offset)
                         if (d !in month..<next) Spacer(Modifier.weight(1f))

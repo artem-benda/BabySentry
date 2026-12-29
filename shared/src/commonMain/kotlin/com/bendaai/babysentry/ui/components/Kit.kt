@@ -1,6 +1,11 @@
 package com.bendaai.babysentry.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -45,14 +50,33 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
 @Composable fun Action(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
                        enabled: Boolean = true, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val motion = LocalMotion.current
+    val scale = animateFloatAsState(
+        if (pressed && enabled && motion) 0.96f else 1f,
+        if (!motion) snap() else if (pressed) tween(75) else spring(0.65f, 550f),
+        label = "Нажатие",
+    )
+    val background by animateColorAsState(
+        if (primary) colors.primary else colors.surfaceVariant,
+        if (motion) tween(170) else snap(), label = "Выбор",
+    )
+    val foreground by animateColorAsState(
+        if (primary) colors.onPrimary else colors.onSurface,
+        if (motion) tween(170) else snap(), label = "Текст кнопки",
+    )
     Button({
         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
         onClick()
-    }, modifier.heightIn(min = 48.dp), enabled = enabled,
+    }, modifier.heightIn(min = 48.dp).graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }, enabled = enabled, interactionSource = interactions,
         shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(6.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) colors.primary else colors.surfaceVariant,
-            contentColor = if (primary) colors.onPrimary else colors.onSurface
+            containerColor = background,
+            contentColor = foreground
         )) { Text(label, fontSize = 14.sp) }
 }
 

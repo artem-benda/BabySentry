@@ -8,7 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.geometry.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -33,36 +34,25 @@ fun TodayScreen(m: Model, wide: Boolean) {
             m.sheet = Sheet.Sleep(f.children.map { it.id })
         }
     }
-    Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xff263463),Color(0xff6863a6))),
-        RoundedCornerShape(18.dp)).clickable(onClickLabel = "Настройки режима") { m.tab(Page.SETTINGS) }) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            repeat(38) { i ->
-                drawCircle(Color.White.copy(alpha = 0.6f), 1.2.dp.toPx(),
-                    Offset(w * (0.45f + (i*37%52)/100f), h * (i*67%89)/100))
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xff212e59), Color(0xff595495), Color(0xff7470bc))))
+        .clickable(onClickLabel = "Настройки режима") { m.tab(Page.SETTINGS) }) {
+        NightSky(Modifier.matchParentSize())
+        Box(Modifier.padding(start = 16.dp, end = 92.dp, top = 24.dp, bottom = 24.dp)) {
+            ChangingText(banner) { message ->
+                Column {
+                    Text(message.title, fontSize = 21.sp, lineHeight = 26.sp, color = Color.White)
+                    Text(message.detail, color = Color(0xffe6ebff))
+                }
             }
-            val moon = Offset(w - 52.dp.toPx(), h * 0.42f)
-            drawCircle(Color(0xffffefb8), 25.dp.toPx(), moon)
-            drawCircle(Color(0xff6561a2), 24.dp.toPx(), moon + Offset(9.dp.toPx(), -7.dp.toPx()))
-            drawPath(Path().apply {
-                moveTo(w*0.4f,h)
-                cubicTo(w*.65f,h*.48f,w*.7f,h*1.1f,w,h*.64f)
-                lineTo(w,h-14.dp.toPx())
-                quadraticTo(w,h,w-16.dp.toPx(),h)
-                close()
-            }, Color(0xff343e70))
-        }
-        Column(Modifier.padding(start=16.dp, end=92.dp, top=24.dp, bottom=24.dp)) {
-            Text(banner.title, fontSize = 21.sp, lineHeight = 26.sp, color = Color.White)
-            Text(banner.detail, color = Color(0xffdce1ff))
         }
     }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         f.children.forEach { child ->
             KidCard(m, child, forecasts[child],
-                Modifier.widthIn(min = 158.dp * LocalDensity.current.fontScale).weight(1f), !wide)
+                Modifier.widthIn(min = 158.dp * LocalDensity.current.fontScale).weight(1f)
+                    .appear(child.id, delay = child.slot * 45, distance = 18.dp, initialAlpha = 0.35f), !wide)
         }
     }
     if (wide) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -112,16 +102,23 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
                 contentDescription = if (child.compact) "Показать показатели · ${child.name}" else "Скрыть показатели · ${child.name}"
                 stateDescription = if (child.compact) "Карточка свёрнута" else "Карточка раскрыта"
             }, contentPadding = PaddingValues(0.dp)) {
-                Text(if (child.compact) "▾" else "▴", fontSize = 20.sp)
+                val angle = animateFloatAsState(if (child.compact) 180f else 0f,
+                    if (LocalMotion.current) tween(230) else snap(), label = "Показатели")
+                Text("▴", Modifier.graphicsLayer { rotationZ = angle.value }, fontSize = 20.sp)
             }
         }
-        Text(when {
+        val timer = when {
             e?.paused == true -> duration(m.now - e.pauses.last { it.end == null }.start)
             e != null -> duration(e.length(m.now))
             last != null -> duration(m.now-last)
             else -> "—"
-        }, fontSize = if (compact) 24.sp else 32.sp, lineHeight = 32.sp)
-        Hint(state)
+        }
+        ChangingText(timer to state) { (time, status) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(time, fontSize = if (compact) 24.sp else 32.sp, lineHeight = 32.sp)
+                Hint(status)
+            }
+        }
         if (e?.kind == Kind.NIGHT && e.pauses.isNotEmpty()) {
             val awake = e.pauses.sumOf { (it.end ?: m.now) - it.start }
             Hint("Пробуждений · ${e.pauses.size} · всего ${duration(awake)}")
@@ -139,11 +136,11 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
                 )
                 Hint(window.countdown(m.now))
                 prediction.prepareAt?.let { Hint("Подготовка · ${it.hm(f.zone)}") }
-                var explain by remember { mutableStateOf(false) }
+                var explain by remember(child.id, window.waking) { mutableStateOf(false) }
                 TextButton({ explain = !explain }, contentPadding = PaddingValues(0.dp)) {
                     Text(if (explain) "Скрыть" else "Почему так?")
                 }
-                if (explain) {
+                Reveal(explain, spacing = 4.dp) {
                     Hint(prediction.source)
                     Hint("Записей за 14 дней · ${prediction.samples}")
                     Hint("Уверенность · ${prediction.confidence}")
@@ -169,7 +166,7 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
             Action("Еда", label("Питание").weight(1f)) { m.edit(child = child.id, kind = Kind.FEED) }
             Action("Занятие", label("Занятие").weight(1f)) { m.edit(child = child.id, kind = Kind.ACTIVITY) }
         }
-        if (!child.compact) {
+        Reveal(!child.compact, spacing = if (compact) 6.dp else 10.dp) {
             HorizontalDivider()
             Hint("${child.age(f.today(m.now))} мес.")
             for (metric in listOf(0, 2, 1, 3)) SleepMetric(r, metric, tint)

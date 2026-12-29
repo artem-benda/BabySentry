@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
@@ -33,23 +31,21 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
             return@forEachIndexed
         }
         Toggle("${c.symbol} ${c.name}", r.checked) { rows[i] = r.copy(checked = it) }
-        if (r.checked) {
+        Reveal(r.checked) {
             TimeChoices(sheet.opened, f, "${r.date} ${r.time}") { setTime(i, it) }
             Hint("Или укажите своё время")
             if (r.date == day.shift(-1).toString()) Text("Вчера · ${r.date}", color = c.tint())
             TemporalField("Дата • ГГГГ-ММ-ДД", r.date, TemporalFormat.DATE, zone = f.zone,
                 error = if (r.date > day.toString()) "Дата в будущем" else null) { rows[i] = r.copy(date = it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                fun shift(min: Int) {
+            TemporalField(
+                "ЧЧ:ММ", r.time, TemporalFormat.TIME, zone = f.zone,
+                error = if (r.date == day.toString() && r.time > m.now.hm(f.zone)) "Время в будущем" else null,
+                onMinuteStep = { minutes ->
                     val base = runCatching { LocalDate.parse(r.date).at(r.time, f.zone) }.getOrNull()
-                    setTime(i, (base ?: sheet.opened) + min * 60)
-                }
-                Action("−1", Modifier.semantics { contentDescription = "На минуту раньше" }) { shift(-1) }
-                TemporalField("ЧЧ:ММ", r.time, TemporalFormat.TIME, Modifier.weight(1f), zone = f.zone,
-                    error = if (r.date == day.toString() && r.time > m.now.hm(f.zone)) "Время в будущем" else null) {
-                    rows[i] = r.copy(time = it, kind = c.suggested(it) ?: r.kind)
-                }
-                Action("+1", Modifier.semantics { contentDescription = "На минуту позже" }) { shift(1) }
+                    setTime(i, (base ?: sheet.opened) + minutes * 60)
+                },
+            ) {
+                rows[i] = r.copy(time = it, kind = c.suggested(it) ?: r.kind)
             }
             if (r.kind == null) Hint("Выберите тип сна")
             Choices(listOf("Дневной","Ночной"), r.kind?.ordinal ?: -1) { rows[i] = r.copy(kind = Kind.entries[it]) }

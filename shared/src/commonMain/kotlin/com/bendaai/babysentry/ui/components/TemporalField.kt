@@ -9,7 +9,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.*
@@ -55,6 +59,7 @@ fun TemporalField(
     modifier: Modifier = Modifier,
     zone: TimeZone = TimeZone.currentSystemDefault(),
     error: String? = null,
+    onMinuteStep: ((Int) -> Unit)? = null,
     change: (String) -> Unit,
 ) {
     var calendar by remember { mutableStateOf(false) }
@@ -67,19 +72,33 @@ fun TemporalField(
         }
     }.exceptionOrNull()?.message?.substringAfter(" — ")
     Column(modifier) {
-        OutlinedTextField(
-            value = value.filter { it in '0'..'9' },
-            onValueChange = { format.format(it)?.let(change) },
-            visualTransformation = format,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-            isError = issue != null,
-            supportingText = issue?.let { { Text(it) } },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            label = { Text(label) },
-        )
-        FlowRow {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Match the space Material reserves above the outline for its floating label.
+            val labelInset = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
+            val stepButton = Modifier.padding(top = labelInset)
+            if (onMinuteStep != null) {
+                Action("−1", stepButton.semantics { contentDescription = "На минуту раньше" }) { onMinuteStep(-1) }
+            }
+            OutlinedTextField(
+                value = value.filter { it in '0'..'9' },
+                onValueChange = { format.format(it)?.let(change) },
+                visualTransformation = format,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+                isError = issue != null,
+                supportingText = issue?.takeIf { onMinuteStep == null }?.let { { Text(it) } },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text(label) },
+            )
+            if (onMinuteStep != null) {
+                Action("+1", stepButton.semantics { contentDescription = "На минуту позже" }) { onMinuteStep(1) }
+            }
+        }
+        if (onMinuteStep != null && issue != null) {
+            Text(issue, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        FlowRow(Modifier.align(if (onMinuteStep == null) Alignment.Start else Alignment.CenterHorizontally)) {
             if (format != TemporalFormat.TIME) TextButton({ calendar = true }) { Text("Дата") }
             if (format != TemporalFormat.DATE) TextButton({ clock = true }) { Text("Время") }
         }

@@ -21,7 +21,7 @@ fun ProfilesScreen(m: Model, existing: Child?) {
     val prepare = remember { drafts.map { it.prepare.toString() }.toMutableStateList() }
     var count by remember { mutableIntStateOf(1) }
     val start = existing?.slot ?: (0..2).first { slot -> family.children.none { it.slot == slot } }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.resizeSmoothly(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(if (first) "☾ Добро пожаловать" else "Профиль ребёнка")
         if (first) {
             Hint("Добавьте детей, чтобы вести общий дневник. Записи останутся на этом устройстве.")
@@ -40,7 +40,7 @@ fun ProfilesScreen(m: Model, existing: Child?) {
             }
             Hint("Вскармливание")
             Choices(Diet.entries.map { it.label }, c.diet.ordinal) { drafts[slot] = c.copy(diet = Diet.entries[it]) }
-            if (c.diet !in listOf(Diet.UNSPECIFIED, Diet.TABLE)) {
+            Reveal(c.diet !in listOf(Diet.UNSPECIFIED, Diet.TABLE)) {
                 Toggle("Введён прикорм", c.solid) { drafts[slot] = c.copy(solid = it) }
             }
             Toggle("Сравнивать сон с ориентирами", c.compare) { drafts[slot] = c.copy(compare = it) }

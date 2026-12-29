@@ -1,6 +1,10 @@
 package com.bendaai.babysentry.ui.sleepstats
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onVisibilityChanged
+import kotlin.math.abs
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +37,8 @@ fun SleepStatsScreen(m: Model) {
         f.children.associateWith { c -> dates.map { history.report(c, it, m.now) } }
     }
     val scroll = rememberScrollState()
+    val selection = animateFloatAsState(dates.indexOf(selected).toFloat(),
+        if (LocalMotion.current) tween(225) else snap(), label = "Дата на графике")
     LaunchedEffect(m.days) { scroll.scrollTo(scroll.maxValue) }
     Heading("Статистика сна")
     val periods = listOf(1,7,30)
@@ -41,7 +47,7 @@ fun SleepStatsScreen(m: Model) {
         m.selected = m.reportDate
     }
     DateLine(m, m.reportDate,current, report = true) { m.reportDate = it; m.selected = it }
-    Hint("Выбрано • ${f.periodLabel(selected)}")
+    ChangingText(f.periodLabel(selected)) { Hint("Выбрано • $it") }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 600.dp
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,8 +102,12 @@ fun SleepStatsScreen(m: Model) {
         }
     }
     Hint("Штриховка • неполные данные. Полоса или пунктир • ориентир. Нажмите на дату для подробностей.")
-    metrics.forEachIndexed { metric,title ->
-        Panel {
+    metrics.forEachIndexed { metric, title ->
+        // Charts below the fold start when first scrolled into view, once per period.
+        var seen by remember(dates) { mutableStateOf(false) }
+        val progress = if (seen) revealProgress(dates, duration = 580, easing = LinearEasing)
+            else rememberUpdatedState(1f)
+        Panel(Modifier.onVisibilityChanged(minFractionVisible = 0.35f) { if (it) seen = true }) {
             Heading(title)
             val limit = maxOf(listOf(1440f,600f,840f,5f)[metric],
                 reports.values.flatten().maxOfOrNull { it.value(metric) } ?: 0f)
@@ -108,7 +118,10 @@ fun SleepStatsScreen(m: Model) {
                     val cell = maxOf(maxWidth/m.days, if (f.children.size == 3) 56.dp else 42.dp)
                     Row(Modifier.horizontalScroll(scroll)) {
                         dates.forEachIndexed { index,date ->
-                            Column(Modifier.width(cell).background(if (selected == date) colors.surfaceVariant else Color.Transparent)
+                            val highlight = colors.surfaceVariant
+                            Column(Modifier.width(cell).drawBehind {
+                                drawRect(highlight, alpha = (1f - abs(index - selection.value)).coerceAtLeast(0f))
+                            }
                                 .clickable { m.selected = date }.padding(3.dp)) {
                                 Row(Modifier.height(128.dp),horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     reports.forEach { (c,rows) ->
@@ -119,12 +132,13 @@ fun SleepStatsScreen(m: Model) {
                                             format(r.value(metric).toInt(),metric) else "нет записей"
                                         Canvas(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }) {
                                             val unit = size.height / limit
-                                            val height = r.value(metric)*unit
+                                            val growth = barGrowth(progress.value, index, dates.size)
+                                            val height = r.value(metric) * unit * growth
                                             val top = size.height-height
                                             if (r.hasSleep) {
                                                 drawRect(tint, Offset(0f,top), Size(size.width,height))
                                                 if (metric == 0) drawRect(tint.copy(alpha=.6f).compositeOver(Color.Black),
-                                                    Offset(0f,size.height-r.night/60f*unit),Size(size.width,r.night/60f*unit))
+                                                    Offset(0f,size.height - r.night / 60f * unit * growth), Size(size.width, r.night / 60f * unit * growth))
                                                 if (!r.finished || !r.confirmed) {
                                                     var y = top
                                                     while (y < size.height-4.dp.toPx()) {
@@ -160,10 +174,11 @@ fun SleepStatsScreen(m: Model) {
                     Canvas(Modifier.fillMaxWidth().height(16.dp)) {
                         drawRect(tint.copy(alpha=.15f))
                         if (r.hasSleep) {
-                            val right = size.width*value/limit
+                            val growth = barGrowth(progress.value, metric, metrics.size)
+                            val right = size.width * value / limit * growth
                             drawRect(tint,size = Size(right,size.height))
                             if (metric == 0) drawRect(tint.copy(alpha=.6f).compositeOver(Color.Black),
-                                size = Size(size.width*r.night/60f/limit,size.height))
+                                size = Size(size.width * r.night / 60f / limit * growth, size.height))
                             if (!r.finished || !r.confirmed) {
                                 var x = 0f
                                 while (x < right) {
@@ -200,4 +215,10 @@ fun SleepStatsScreen(m: Model) {
         "HSE • дневные сны" to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
         "HSE • от 6 месяцев" to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"
     ).forEach { (label,url) -> TextButton({ uri.openUri(url) }) { Text(label) } }
+}
+
+// One clock for all children in a chart. Keep the total delay bounded even over 30 days.
+internal fun barGrowth(progress: Float, index: Int, count: Int): Float {
+    val delay = 0.3f * index / (count - 1).coerceAtLeast(1)
+    return LinearOutSlowInEasing.transform(((progress - delay) / 0.7f).coerceIn(0f, 1f))
 }

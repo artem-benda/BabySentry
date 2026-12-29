@@ -1,5 +1,6 @@
 package com.bendaai.babysentry
 
+import androidx.compose.runtime.*
 import androidx.compose.ui.window.ComposeUIViewController
 import com.bendaai.babysentry.domain.sleep.Reminder
 import com.bendaai.babysentry.navigation.Alerts
@@ -42,4 +43,9 @@ class IosAlerts(
     }
 }
 
-fun MainViewController(path: String, alerts: IosAlerts) = ComposeUIViewController { App(path, alerts) }
+class MotionPreference {
+    var reduced by mutableStateOf(false)
+}
+
+fun MainViewController(path: String, alerts: IosAlerts, motion: MotionPreference) =
+    ComposeUIViewController { App(path, alerts, motion.reduced) }

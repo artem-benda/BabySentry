@@ -32,7 +32,9 @@
 
 В настройках уведомлений можно проверить разрешение и отправить пробное уведомление. Android повторно планирует ближайшие напоминания после перезагрузки устройства и обновления приложения.
 
-[Главный экран](docs/screenshots/today.png) · [Выбор времени](docs/screenshots/sleep.png) · [Статистика](docs/screenshots/stats.png) · [Крупный шрифт](docs/screenshots/large.png)
+Переходы между экранами, появление карточек и анимацию графиков можно отключить в «Настройки → Анимации интерфейса». На Android учитывается системный масштаб длительности анимации, на iOS — настройка «Уменьшение движения».
+
+[Видео](docs/screenshots/motion.mp4) · [Кадр анимации](docs/screenshots/motion.png) · [Главный экран](docs/screenshots/today.png) · [Выбор времени](docs/screenshots/sleep.png) · [Статистика](docs/screenshots/stats.png) · [Крупный шрифт](docs/screenshots/large.png)
 
 ## Проверка
 

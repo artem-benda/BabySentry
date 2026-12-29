@@ -82,51 +82,55 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
         from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
         else -> null
     }) { start = it }
-    if (kind != Kind.FEED) EventTimeField("Конец • необязательно", opened, f, end, when {
-        until != null && until > m.now -> "Конец в будущем"
-        until != null && from != null && until <= from -> "Конец должен быть позже начала"
-        else -> null
-    }) { end = it }
-    when (kind) {
-        Kind.NIGHT -> {
-            pauses.forEachIndexed { index, p ->
-                EventTimeField("Пауза ${index+1} • начало", opened, f, p.first) { pauses[index] = p.copy(first = it) }
-                EventTimeField("Снова спит • время", opened, f, p.second) { pauses[index] = p.copy(second = it) }
-                TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
-            }
-            Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
-        }
-        Kind.DAY -> Unit
-        Kind.ACTIVITY -> {
-            Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
-        }
-        Kind.FEED -> {
-            val options = if (all) Food.entries else (c.foods() + listOfNotNull(food)).distinct()
-            Hint(c.diet.label)
-            Choices(options.map { it.label }, options.indexOfFirst { it == food }) { food = options[it] }
-            if (!all) TextButton({ all = true }) { Text("Все варианты") }
-            if (food == Food.BREAST) {
-                Field("Длительность, мин", minutes, keyboard = KeyboardType.Number,
-                    error = when {
-                        (minutes.toIntOrNull() ?: 0) <= 0 -> "Введите число больше 0"
-                        from != null && from + minutes.toInt() * 60L > m.now -> "Кормление закончится в будущем. Измените начало."
-                        else -> null
-                    }) { minutes = it }
-                val sides = listOf("", "Левая","Правая","Обе")
-                Choices(listOf("Не указано") + sides.drop(1),sides.indexOf(side)) { side = sides[it] }
-            } else if (food != null) {
-                if (food !in listOf(Food.MILK,Food.FORMULA)) {
-                    Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
-                    Choices(listOf("мл","г"),if (unit == "г") 1 else 0) { unit = if (it == 1) "г" else "мл" }
-                }
-                Field("Количество • необязательно", amount, keyboard = KeyboardType.Decimal,
-                    error = if (amount.isNotBlank() && amount.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)
-                        "Введите число от 0" else null) { amount = it }
-            }
-        }
+    Reveal(kind != Kind.FEED) {
+        EventTimeField("Конец • необязательно", opened, f, end, when {
+            until != null && until > m.now -> "Конец в будущем"
+            until != null && from != null && until <= from -> "Конец должен быть позже начала"
+            else -> null
+        }) { end = it }
     }
-    if (kind == Kind.FEED || kind == Kind.ACTIVITY) {
-        Toggle("Сохранить в избранном · ${c.name}", favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
+    Column(Modifier.fillMaxWidth().resizeSmoothly(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (kind) {
+            Kind.NIGHT -> {
+                pauses.forEachIndexed { index, p ->
+                    EventTimeField("Пауза ${index+1} • начало", opened, f, p.first) { pauses[index] = p.copy(first = it) }
+                    EventTimeField("Снова спит • время", opened, f, p.second) { pauses[index] = p.copy(second = it) }
+                    TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
+                }
+                Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
+            }
+            Kind.DAY -> Unit
+            Kind.ACTIVITY -> {
+                Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
+            }
+            Kind.FEED -> {
+                val options = if (all) Food.entries else (c.foods() + listOfNotNull(food)).distinct()
+                Hint(c.diet.label)
+                Choices(options.map { it.label }, options.indexOfFirst { it == food }) { food = options[it] }
+                if (!all) TextButton({ all = true }) { Text("Все варианты") }
+                if (food == Food.BREAST) {
+                    Field("Длительность, мин", minutes, keyboard = KeyboardType.Number,
+                        error = when {
+                            (minutes.toIntOrNull() ?: 0) <= 0 -> "Введите число больше 0"
+                            from != null && from + minutes.toInt() * 60L > m.now -> "Кормление закончится в будущем. Измените начало."
+                            else -> null
+                        }) { minutes = it }
+                    val sides = listOf("", "Левая","Правая","Обе")
+                    Choices(listOf("Не указано") + sides.drop(1),sides.indexOf(side)) { side = sides[it] }
+                } else if (food != null) {
+                    if (food !in listOf(Food.MILK,Food.FORMULA)) {
+                        Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
+                        Choices(listOf("мл","г"),if (unit == "г") 1 else 0) { unit = if (it == 1) "г" else "мл" }
+                    }
+                    Field("Количество • необязательно", amount, keyboard = KeyboardType.Decimal,
+                        error = if (amount.isNotBlank() && amount.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)
+                            "Введите число от 0" else null) { amount = it }
+                }
+            }
+        }
+        if (kind == Kind.FEED || kind == Kind.ACTIVITY) {
+            Toggle("Сохранить в избранном · ${c.name}", favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
+        }
     }
     Field("Заметка",note) { note = it }
     Action("Сохранить",Modifier.fillMaxWidth(),true) {

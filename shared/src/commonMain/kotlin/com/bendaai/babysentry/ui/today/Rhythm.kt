@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.today
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,20 +22,25 @@ internal fun Rhythm(m: Model) {
     val (start, end) = f.bounds(date)
     var scale by remember { mutableIntStateOf(1) }
     val scroll = rememberScrollState()
+    val zoom = animateFloatAsState(scale.toFloat(), if (LocalMotion.current) tween(330) else snap(), label = "Масштаб")
     Panel {
         TextButton({ m.tab(Page.DIARY) }) { Heading("Ритм суток ›") }
         Hint(f.periodLabel(date))
         Choices(listOf("1×", "2×", "4×", "8×"), listOf(1, 2, 4, 8).indexOf(scale)) { scale = 1 shl it }
         Hint("Полоса · сон    ● еда    ◆ занятие    │ сейчас ${m.now.hm(f.zone)}")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = maxOf(maxWidth, 300.dp * LocalDensity.current.fontScale) * scale
+            val width = maxOf(maxWidth, 300.dp * LocalDensity.current.fontScale) * zoom.value
             fun position(t: Long) = width * ((t - start).toFloat() / (end - start)).coerceIn(0f, 1f)
-            LaunchedEffect(scale, date, scroll.maxValue) {
-                val progress = (m.now - start).toFloat() / (end - start)
-                scroll.scrollTo((progress * scroll.maxValue).toInt())
+            LaunchedEffect(date, scroll) {
+                snapshotFlow { scroll.maxValue }.collect { range ->
+                    if (range == Int.MAX_VALUE) return@collect
+                    val progress = (m.now - start).toFloat() / (end - start)
+                    scroll.scrollTo((progress * range).toInt())
+                }
             }
             Column(Modifier.horizontalScroll(scroll).width(width)) {
-                val tickSeconds = 14400L / scale
+                val subdivisions = listOf(1, 2, 4, 8).last { it <= zoom.value + 0.01f }
+                val tickSeconds = 14400L / subdivisions
                 Box(Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                     for (tick in start until end step tickSeconds) {
                         HintAt(tick.hm(f.zone), Modifier.offset(x = position(tick)))

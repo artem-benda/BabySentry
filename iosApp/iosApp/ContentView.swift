@@ -79,7 +79,12 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
 }
 
 struct ComposeView: UIViewControllerRepresentable {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeCoordinator() -> MotionPreference { MotionPreference() }
+
     func makeUIViewController(context: Context) -> UIViewController {
+        context.coordinator.reduced = reduceMotion
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -88,7 +93,7 @@ struct ComposeView: UIViewControllerRepresentable {
             values.isExcludedFromBackup = true
             try local.setResourceValues(values)
             return MainViewControllerKt.MainViewController(path: directory.appendingPathComponent("family.db").path,
-                alerts: BedtimeNotifications.shared.bridge)
+                alerts: BedtimeNotifications.shared.bridge, motion: context.coordinator)
         } catch {
             let controller = UIViewController()
             let label = UILabel()
@@ -99,7 +104,9 @@ struct ComposeView: UIViewControllerRepresentable {
         }
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        context.coordinator.reduced = reduceMotion
+    }
 }
 
 struct ContentView: View {

@@ -1,6 +1,7 @@
 package com.bendaai.babysentry.ui.diary
 
 import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.*
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
@@ -31,19 +32,20 @@ fun DiaryScreen(m: Model, report: Boolean) {
         Choices(listOf("Все") + f.children.map { it.name },
             f.children.indexOfFirst { it.id == m.filter } + 1) { m.filter = f.children.getOrNull(it - 1)?.id }
         Action(if (expanded) "Скрыть фильтры" else "Фильтры · ${kind?.label ?: "Все события"}") { expanded = !expanded }
-        if (expanded) {
+        Reveal(expanded) {
             Choices(listOf("Все события") + Kind.entries.map { it.label }, (kind?.ordinal ?: -1) + 1) {
                 kind = Kind.entries.getOrNull(it - 1)
                 food = null
             }
-            if (kind == Kind.FEED) {
+            Reveal(kind == Kind.FEED) {
                 Choices(listOf("Все виды") + Food.entries.map { it.label }, (food?.ordinal ?: -1) + 1) {
                     food = Food.entries.getOrNull(it - 1)
                 }
             }
             Field("Поиск по заметкам и названиям", search) { search = it }
             TextButton({ kind = null; food = null; search = ""; m.filter = null; days = 1 }) { Text("Сбросить фильтры") }
-        } else if (search.isNotBlank() || food != null) Hint(listOfNotNull(food?.label, search).joinToString(" · "))
+        }
+        if (!expanded && (search.isNotBlank() || food != null)) Hint(listOfNotNull(food?.label, search).joinToString(" · "))
     }
     if (report && b <= m.now) f.children.filter { it.birth <= date.toString() }.forEach { c ->
         val key = f.key(c, date)
@@ -64,7 +66,7 @@ fun DiaryScreen(m: Model, report: Boolean) {
         }
     }
     var count by remember(rows) { mutableIntStateOf(30) }
-    Panel {
+    Panel(Modifier.appear(listOf(date, days, kind, food, m.filter))) {
         if (rows.isEmpty()) Hint(if (period.events.isEmpty()) "Пока нет записей" else "Ничего не найдено")
         rows.take(count).forEachIndexed { index, e ->
             if ((days > 1 || report || e.start < a) && (index == 0 || f.today(rows[index - 1].start) != f.today(e.start))) {

@@ -1,6 +1,7 @@
 package com.bendaai.babysentry.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,12 +56,16 @@ internal fun SleepMetric(report: Report, metric: Int, tint: Color) {
             val track = colors.outlineVariant
             val marker = colors.onSurface
             val limit = maxOf(value, ref.high * 1.15f)
+            val entrance = revealProgress(Unit, duration = 460, delay = 70 + metric * 35)
+            val fraction = animateFloatAsState(value / limit,
+                if (LocalMotion.current) tween(320) else snap(), label = label)
             Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                 val unit = size.width / limit
                 val radius = CornerRadius(2.5.dp.toPx())
                 val top = Offset(0f, center.y - radius.y)
                 drawRoundRect(track, top, Size(size.width, radius.y * 2), radius)
-                if (value > 0) drawRoundRect(tint, top, Size(value * unit, radius.y * 2), radius)
+                val filled = size.width * fraction.value * entrance.value
+                if (filled > 0) drawRoundRect(tint, top, Size(filled, radius.y * 2), radius)
                 val left = ref.low * unit
                 val inset = 1.dp.toPx()
                 if (ref.low == ref.high) {

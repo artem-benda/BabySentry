@@ -16,8 +16,10 @@ fun SettingsScreen(m: Model) {
     Heading("Настройки")
     Panel {
         Toggle("Светлая тема", f.light) { light -> m.save { it.copy(light = light) } }
+        Toggle("Анимации интерфейса", f.animations) { enabled -> m.save { it.copy(animations = enabled) } }
+        if (f.animations && !LocalMotion.current) Hint("Анимации отключены в системе")
         Field("Часовой пояс семьи", zone) { zone = it }
-        if (zone != f.zoneId) {
+        Reveal(zone != f.zoneId) {
             Hint("Границы отчётов изменятся. Подтверждения будут сброшены.")
             Action("Применить пояс") {
                 m.save { it.copy(zoneId = parseZone(zone), confirmed = emptySet()) }
@@ -60,7 +62,7 @@ fun SettingsScreen(m: Model) {
     Panel {
         Heading("Уведомления")
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { m.checkAlerts() }
-        Text(m.alertStatus)
+        ChangingText(m.alertStatus) { Text(it) }
         Action("Разрешения уведомлений") { m.enableAlerts() }
         Action("Тестовое уведомление") { m.testAlerts() }
     }

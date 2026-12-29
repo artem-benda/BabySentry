@@ -106,6 +106,7 @@ data class Family(
     val boundary: String = "18:00",
     val intervals: List<Int> = listOf(10, 20, 30),
     val roundTimes: Boolean = true,
+    val animations: Boolean = true,
 ) {
     val zone get() = TimeZone.of(zoneId)
     fun active(c: Child) = events.find { it.child == c.id && it.sleep && it.end == null }
