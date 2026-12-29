@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,7 +44,11 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
 
 @Composable fun Action(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
                        enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, modifier.heightIn(min = 48.dp), enabled = enabled,
+    val haptic = LocalHapticFeedback.current
+    Button({
+        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        onClick()
+    }, modifier.heightIn(min = 48.dp), enabled = enabled,
         shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(6.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (primary) colors.primary else colors.surfaceVariant,
@@ -46,47 +56,45 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
         )) { Text(label, fontSize = 14.sp) }
 }
 
-@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
+@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier,
+                      keyboard: KeyboardType = KeyboardType.Text, error: String? = null, change: (String) -> Unit) {
     OutlinedTextField(value, change, modifier.fillMaxWidth(), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard), isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         shape = RoundedCornerShape(12.dp), label = { Text(label) })
 }
 
 @Composable fun Toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { change(!value) }.heightIn(min = 48.dp),
+    Row(Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = change).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(value, change)
+        Switch(value, null)
     }
 }
 
 @Composable fun Choices(labels: List<String>, current: Int, select: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        labels.forEachIndexed { index, label -> Action(label, primary = current == index) { select(index) } }
-    }
-}
-
-@Composable fun DateLine(date: LocalDate, limit: LocalDate, change: (LocalDate) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Action("‹") { change(date.shift(-1)) }
-        TextButton({ change(limit) }) { Text("$date  ·  Сегодня") }
-        Action("›", enabled = date < limit) { change(date.shift(1)) }
+        labels.forEachIndexed { index, label -> Action(label, Modifier.semantics { selected = current == index }, primary = current == index) { select(index) } }
     }
 }
 
 @Composable fun EventLine(child: Child, e: Event, zone: TimeZone, now: Long, edit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = edit).padding(vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Изменить запись", onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(e.start.hm(zone), fontWeight = FontWeight.Bold)
         Column(Modifier.weight(1f)) {
             Text(e.label + if (e.food != null && e.title.isNotBlank()) " · " + e.title else "")
             Text("${child.symbol} ${child.name}", color = child.tint(), fontSize = 14.sp)
+            if (e.kind == Kind.NIGHT && e.pauses.isNotEmpty()) {
+                val awake = e.pauses.sumOf { (it.end ?: now) - it.start }
+                Hint("Пробуждений · ${e.pauses.size} · ${duration(awake)}")
+            }
             if (e.note.isNotBlank()) Hint(e.note)
         }
         Hint(when {
             e.sleep && e.end == null -> if (e.paused) "Пауза" else "Спит"
             e.end != null -> duration(e.length(now))
-            e.amount != null -> "${e.amount} ${e.unit}"
+            e.amount != null -> "${e.amount.toString().removeSuffix(".0")} ${e.unit}"
             else -> "›"
         })
     }

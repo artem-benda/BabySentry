@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
@@ -31,30 +32,73 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     val pauses = remember {
         old?.pauses.orEmpty().map { it.start.stamp(z) to it.end?.stamp(z).orEmpty() }.toMutableStateList()
     }
+    var favorite by remember(child, kind) { mutableStateOf<Boolean?>(null) }
+    fun clearDetails() {
+        title = ""
+        amount = ""
+        food = null
+        side = ""
+        minutes = ""
+        unit = "мл"
+        all = false
+    }
     Heading(if (old == null) "Добавить запись" else "Изменить запись")
     Choices(f.children.map { it.name }, f.children.indexOfFirst { it.id == child }) {
         child = f.children[it].id
         all = false
     }
     val c = f.children.find { it.id == child } ?: return
-    Choices(Kind.entries.map { it.label },kind.ordinal) { kind = Kind.entries[it] }
+    Choices(Kind.entries.map { it.label },kind.ordinal) {
+        if (kind.ordinal != it && old == null) clearDetails()
+        kind = Kind.entries[it]
+    }
+    if (kind == Kind.FEED || kind == Kind.ACTIVITY) {
+        val pinned = c.favorites.filter { it.kind == kind }
+        val recent = remember(c, kind, m.historyRevision) { m.suggestions(c.id, kind).filterNot { it in pinned }.take(5) }
+        fun apply(item: Favorite) {
+            food = item.food
+            title = item.title
+            amount = item.amount?.toString().orEmpty()
+            unit = item.unit
+            minutes = item.minutes?.toString().orEmpty()
+            side = item.side
+            favorite = item in pinned
+        }
+        if (pinned.isNotEmpty()) {
+            Hint("Избранное · ${c.name}")
+            Choices(pinned.map { it.caption() }, -1) { apply(pinned[it]) }
+        }
+        if (recent.isNotEmpty()) {
+            Hint("Недавние · ${c.name}")
+            Choices(recent.map { it.caption() }, -1) { apply(recent[it]) }
+        }
+    }
     Hint("Формат • ГГГГ-ММ-ДД ЧЧ:ММ")
-    EventTimeField("Начало", opened, z, start) { start = it }
-    if (kind != Kind.FEED) EventTimeField("Конец • необязательно", opened, z, end) { end = it }
+    val from = runCatching { start.parse(z, "", old?.start) }.getOrNull()
+    val until = runCatching { end.parse(z, "", old?.end) }.getOrNull()
+    EventTimeField("Начало", opened, f, start, when {
+        start.isBlank() -> "Укажите начало"
+        from != null && from > m.now -> "Начало в будущем"
+        from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
+        else -> null
+    }) { start = it }
+    if (kind != Kind.FEED) EventTimeField("Конец • необязательно", opened, f, end, when {
+        until != null && until > m.now -> "Конец в будущем"
+        until != null && from != null && until <= from -> "Конец должен быть позже начала"
+        else -> null
+    }) { end = it }
     when (kind) {
         Kind.NIGHT -> {
             pauses.forEachIndexed { index, p ->
-                EventTimeField("Пауза ${index+1} • начало", opened, z, p.first) { pauses[index] = p.copy(first = it) }
-                EventTimeField("Снова спит • время", opened, z, p.second) { pauses[index] = p.copy(second = it) }
+                EventTimeField("Пауза ${index+1} • начало", opened, f, p.first) { pauses[index] = p.copy(first = it) }
+                EventTimeField("Снова спит • время", opened, f, p.second) { pauses[index] = p.copy(second = it) }
                 TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
             }
             Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
         }
         Kind.DAY -> Unit
         Kind.ACTIVITY -> {
-            Field("Название",title) { title = it }
-            val recent = f.events.filter { it.kind == Kind.ACTIVITY }.map { it.title }.distinct().takeLast(6)
-            Choices(recent,recent.indexOf(title)) { title = recent[it] }
+            Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
         }
         Kind.FEED -> {
             val options = if (all) Food.entries else (c.foods() + listOfNotNull(food)).distinct()
@@ -62,17 +106,27 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             Choices(options.map { it.label }, options.indexOfFirst { it == food }) { food = options[it] }
             if (!all) TextButton({ all = true }) { Text("Все варианты") }
             if (food == Food.BREAST) {
-                Field("Длительность, мин",minutes) { minutes = it }
+                Field("Длительность, мин", minutes, keyboard = KeyboardType.Number,
+                    error = when {
+                        (minutes.toIntOrNull() ?: 0) <= 0 -> "Введите число больше 0"
+                        from != null && from + minutes.toInt() * 60L > m.now -> "Кормление закончится в будущем. Измените начало."
+                        else -> null
+                    }) { minutes = it }
                 val sides = listOf("", "Левая","Правая","Обе")
                 Choices(listOf("Не указано") + sides.drop(1),sides.indexOf(side)) { side = sides[it] }
             } else if (food != null) {
                 if (food !in listOf(Food.MILK,Food.FORMULA)) {
-                    Field("Название",title) { title = it }
+                    Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
                     Choices(listOf("мл","г"),if (unit == "г") 1 else 0) { unit = if (it == 1) "г" else "мл" }
                 }
-                Field("Количество • необязательно",amount) { amount = it }
+                Field("Количество • необязательно", amount, keyboard = KeyboardType.Decimal,
+                    error = if (amount.isNotBlank() && amount.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)
+                        "Введите число от 0" else null) { amount = it }
             }
         }
+    }
+    if (kind == Kind.FEED || kind == Kind.ACTIVITY) {
+        Toggle("Сохранить в избранном · ${c.name}", favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
     }
     Field("Заметка",note) { note = it }
     Action("Сохранить",Modifier.fillMaxWidth(),true) {
@@ -97,7 +151,13 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                     val prior = old?.pauses?.getOrNull(i)
                     Pause(p.first.parse(z, "Пауза ${i + 1} • Начало", prior?.start),p.second.takeIf(String::isNotBlank)?.parse(z, "Пауза ${i + 1} • Конец", prior?.end))
                 })
-            val updated = it.change(listOf(e), m.now)
+            val changed = it.change(listOf(e), m.now)
+            val updated = if (e.sleep || favorite == null) changed else {
+                val choices = if (favorite == true) (listOf(e.favorite()) + c.favorites).distinct() else c.favorites - e.favorite()
+                changed.copy(children = changed.children.map { child ->
+                    if (child.id == c.id) child.copy(favorites = choices) else child
+                })
+            }
             // Preserve form indices for validation, then keep the active pause last.
             if (e.pauses.size < 2) updated else updated.copy(
                 events = updated.events.dropLast(1) + e.copy(pauses = e.pauses.sortedBy { pause -> pause.start })
@@ -106,3 +166,8 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     }
     if (old != null) TextButton({ m.remove(old) }) { Text("Удалить запись",color = colors.error) }
 }
+
+private fun Favorite.caption() = listOfNotNull(
+    food?.label, title.takeIf { it.isNotBlank() }, amount?.let { "${it.toString().removeSuffix(".0")} $unit" },
+    minutes?.let { "$it мин" }, side.takeIf { it.isNotBlank() },
+).joinToString(" · ")

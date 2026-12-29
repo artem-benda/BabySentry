@@ -6,8 +6,33 @@ import UserNotifications
 final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = BedtimeNotifications()
     private let center = UNUserNotificationCenter.current()
-    lazy var bridge = IosAlerts(requestPermission: { [weak self] in
-        self?.center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    lazy var bridge: IosAlerts = IosAlerts(ask: { [weak self] openSettings in
+        self?.center.getNotificationSettings { settings in
+            if settings.authorizationStatus == .notDetermined {
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            } else if openSettings.boolValue {
+                DispatchQueue.main.async {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
+        }
+    }, checkPermission: { [weak self] in
+        self?.center.getNotificationSettings { settings in
+            let status: String
+            switch settings.authorizationStatus {
+            case .denied: status = "Уведомления запрещены"
+            case .notDetermined: status = "Разрешение ещё не запрошено"
+            case .provisional: status = "Разрешены тихие уведомления"
+            default: status = "Уведомления разрешены"
+            }
+            DispatchQueue.main.async { self?.bridge.permissionStatus(message: status) }
+        }
+    }, sendTest: { [weak self] in
+        let content = UNMutableNotificationContent()
+        content.title = "BabySentry"
+        content.body = "Тестовое уведомление"
+        content.sound = .default
+        self?.center.add(UNNotificationRequest(identifier: "test", content: content, trigger: nil))
     }, update: { [weak self] reminders in
         self?.replace(reminders)
     })

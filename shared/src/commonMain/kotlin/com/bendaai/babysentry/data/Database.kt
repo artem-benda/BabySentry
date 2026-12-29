@@ -15,8 +15,8 @@ class Database(path: String) {
     init {
         db.execSQL("PRAGMA secure_delete=ON")
         val version = query("PRAGMA user_version") { it.step(); it.getLong(0) }
-        check(version in 0L..2L) { "Неизвестная версия дневника" }
-        if (version < 2) {
+        check(version in 0L..3L) { "Неизвестная версия дневника" }
+        if (version < 3) {
             db.execSQL("BEGIN IMMEDIATE")
             try {
                 if (version == 0L) {
@@ -26,7 +26,7 @@ class Database(path: String) {
                         version INTEGER, modified INTEGER, author TEXT, deleted INTEGER)""")
                     db.execSQL("CREATE INDEX byChild ON events(child,start)")
                 }
-                db.execSQL("""CREATE TABLE confirmations (
+                if (version < 2) db.execSQL("""CREATE TABLE confirmations (
                     child TEXT NOT NULL, date TEXT NOT NULL, start INTEGER NOT NULL,
                     end INTEGER NOT NULL, confirmedAt INTEGER NOT NULL, PRIMARY KEY(child,date))""")
                 if (version == 1L) {
@@ -37,7 +37,16 @@ class Database(path: String) {
                         it.step()
                     }
                 }
-                db.execSQL("PRAGMA user_version=2")
+                // Tombstones have an empty payload. Only index live events.
+                db.execSQL("""ALTER TABLE events ADD COLUMN kind TEXT GENERATED ALWAYS AS
+                    (CASE WHEN deleted=0 THEN json_extract(payload,'$.kind') END) VIRTUAL""")
+                db.execSQL("""ALTER TABLE events ADD COLUMN finish INTEGER GENERATED ALWAYS AS
+                    (CASE WHEN deleted=0 THEN COALESCE(json_extract(payload,'$.end'),
+                    CASE WHEN kind IN ('DAY','NIGHT') THEN 9223372036854775807 ELSE start END) END) VIRTUAL""")
+                db.execSQL("CREATE INDEX eventStart ON events(start) WHERE deleted=0")
+                db.execSQL("CREATE INDEX eventFinish ON events(finish) WHERE deleted=0")
+                db.execSQL("CREATE INDEX childKind ON events(child,kind,start) WHERE deleted=0")
+                db.execSQL("PRAGMA user_version=3")
                 db.execSQL("COMMIT")
             } catch (e: Throwable) {
                 db.execSQL("ROLLBACK")
@@ -70,18 +79,60 @@ class Database(path: String) {
         }
     }
 
-    fun load(): Family {
+    private fun rows(sql: String, bind: (SQLiteStatement) -> Unit = {}) =
+        query("SELECT payload FROM events WHERE deleted=0 AND $sql") { statement ->
+            bind(statement)
+            buildList<Event> {
+                while (statement.step()) add(json.decodeFromString(statement.getText(0)))
+            }
+        }
+
+    fun period(from: Long, until: Long): List<Event> =
+        rows("((start>=? AND start<?) OR (finish>? AND start<?)) ORDER BY start, rowid") {
+            it.bindLong(1, from)
+            it.bindLong(2, until)
+            it.bindLong(3, from)
+            it.bindLong(4, from)
+        }
+
+    fun suggestions(child: String, kind: Kind) = rows("child=? AND kind=? ORDER BY start DESC LIMIT 50") {
+        it.bindText(1, child)
+        it.bindText(2, kind.name)
+    }.map { it.favorite() }.distinct()
+
+    fun firstStart(child: String) = query("SELECT MIN(start) FROM events WHERE deleted=0 AND child=?") {
+        it.bindText(1, child)
+        if (it.step() && !it.isNull(0)) it.getLong(0) else null
+    }
+
+    fun load(now: Long = timestamp()): Family {
         revision = revision()
         val family = metadata()
         val confirmed = query("SELECT child,date FROM confirmations") { s ->
             buildSet { while (s.step()) add(s.getText(0) + "/" + s.getText(1)) }
         }
-        val events = query("SELECT payload FROM events WHERE deleted=0 ORDER BY start") { statement ->
-            buildList<Event> {
-                while (statement.step()) add(json.decodeFromString(statement.getText(0)))
+        val events = buildList {
+            addAll(period(now - 15 * 86400, now + 1))
+            addAll(rows("1 ORDER BY start DESC LIMIT 5"))
+            for (child in family.children) {
+                addAll(rows("child=? AND kind IN ('DAY','NIGHT') ORDER BY start DESC LIMIT 1") {
+                    it.bindText(1, child.id)
+                })
             }
-        }
+        }.distinctBy { it.id }.sortedBy { it.start }
         return family.copy(events = events, confirmed = confirmed)
+    }
+
+    // Validate against rows outside the in-memory window, after all edits in this transaction.
+    private fun checkOverlap(event: Event) {
+        query("""SELECT 1 FROM events WHERE deleted=0 AND child=? AND id<>?
+            AND kind IN ('DAY','NIGHT') AND start<? AND finish>? LIMIT 1""") {
+            it.bindText(1, event.child)
+            it.bindText(2, event.id)
+            it.bindLong(3, event.end ?: Long.MAX_VALUE)
+            it.bindLong(4, event.start)
+            require(!it.step()) { "Пересечение с другим сном" }
+        }
     }
 
     fun save(old: Family, next: Family, now: Long) {
@@ -121,6 +172,18 @@ class Database(path: String) {
                         it.step()
                     }
                 }
+                for (child in old.children.filter { c -> next.children.none { it.id == c.id } }) {
+                    query("DELETE FROM events WHERE child=?") {
+                        it.bindText(1, child.id)
+                        it.step()
+                    }
+                }
+                next.children.forEach { child ->
+                    firstStart(child.id)?.let {
+                        require(next.today(it).toString() >= child.birth) { "${child.name} • Запись до рождения" }
+                    }
+                }
+                next.events.filter { it.sleep && it != before[it.id] }.forEach(::checkOverlap)
                 query("INSERT OR REPLACE INTO family VALUES(1,?,?)") {
                     it.bindText(1, json.encodeToString(next.copy(events = emptyList(), confirmed = emptySet())))
                     it.bindLong(2, revision + 1)

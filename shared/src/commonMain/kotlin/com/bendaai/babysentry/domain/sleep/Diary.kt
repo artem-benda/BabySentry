@@ -37,6 +37,8 @@ data class Child(
     val compare: Boolean = true, val reminders: Boolean = false,
     val bedtime: String = "", val rise: String = "",
     val awake: Int = 0, val prepare: Int = 0,
+    val adaptive: Boolean = true, val compact: Boolean = false,
+    val favorites: List<Favorite> = emptyList(),
 ) {
     fun foods(): List<Food> {
         val base = when (diet) {
@@ -60,6 +62,15 @@ data class Child(
 enum class Kind(val label: String) {
     DAY("Дневной сон"), NIGHT("Ночной сон"), FEED("Питание"), ACTIVITY("Активность")
 }
+
+@Serializable
+data class Favorite(
+    val kind: Kind, val title: String, val food: Food?, val amount: Double?, val unit: String,
+    val side: String, val minutes: Int?,
+)
+
+fun Event.favorite() = Favorite(kind, title, food, amount, unit, side,
+    if (food == Food.BREAST && end != null) ((end - start) / 60).toInt() else null)
 
 @Serializable
 data class Pause(val start: Long, val end: Long? = null)
@@ -92,16 +103,29 @@ data class Family(
     val children: List<Child> = emptyList(), val events: List<Event> = emptyList(),
     val snoozed: Map<String, Long> = emptyMap(),
     val confirmed: Set<String> = emptySet(),
+    val boundary: String = "18:00",
+    val intervals: List<Int> = listOf(10, 20, 30),
+    val roundTimes: Boolean = true,
 ) {
     val zone get() = TimeZone.of(zoneId)
     fun active(c: Child) = events.find { it.child == c.id && it.sleep && it.end == null }
-    fun last(c: Child) = events.filter { it.child == c.id && it.sleep }.maxOfOrNull { it.end ?: 0 }
+    fun last(c: Child) = events.asSequence().filter { it.child == c.id && it.sleep }.mapNotNull { it.end }.maxOrNull()
     fun today(now: Long) = now.local(zone).date
-    fun reportDate(now: Long) = today(now).shift(if (now.hm(zone) >= "18:00") 1 else 0)
-    fun bounds(date: LocalDate) = date.shift(-1).at("18:00", zone) to date.at("18:00", zone)
+    // Resolve gaps and repeated hours consistently at both ends of a reporting day.
+    fun edge(date: LocalDate, time: String = boundary) =
+        LocalDateTime(date, LocalTime.parse(time)).toInstant(zone).epochSeconds
+
+    fun reportDate(now: Long): LocalDate {
+        val date = today(now)
+        return if (now >= edge(date)) date.shift(1) else date
+    }
+
+    fun bounds(date: LocalDate) = edge(date.shift(-1)) to edge(date)
+    fun periodLabel(date: LocalDate) = "${date.shift(-1)} $boundary — $date $boundary"
     fun key(c: Child, date: LocalDate) = "${c.id}/$date"
 
     fun validate(now: Long) {
+        parseTime(boundary, "Граница суток")
         require(children.size <= 3 && children.distinctBy { it.slot }.size == children.size)
         children.forEach { c ->
             require(c.name.isNotBlank()) { "Ребёнок ${c.slot + 1} — введите имя" }

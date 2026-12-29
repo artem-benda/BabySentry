@@ -22,6 +22,14 @@ private class DesktopAlerts : Alerts {
         action = handler
     }
 
+    override fun test() {
+        SwingUtilities.invokeLater { JOptionPane.showMessageDialog(null, "BabySentry · Тестовое уведомление") }
+    }
+
+    override fun enable() {
+        SwingUtilities.invokeLater { JOptionPane.showMessageDialog(null, "Отдельное разрешение не требуется. Оставьте приложение открытым.") }
+    }
+
     override fun replace(reminders: List<Reminder>) {
         jobs.forEach { it.cancel() }
         jobs = reminders.map { reminder ->

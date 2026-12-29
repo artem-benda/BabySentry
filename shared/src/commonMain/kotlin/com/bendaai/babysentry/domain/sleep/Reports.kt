@@ -32,15 +32,16 @@ fun reference(age: Int, metric: Int): Reference? {
 data class Report(
     val date: LocalDate, val day: Long, val night: Long, val count: Int,
     val age: Int, val finished: Boolean, val confirmed: Boolean, val regular: Boolean,
-    val hasSleep: Boolean,
+    val hasSleep: Boolean, val pauses: Int = 0,
 ) {
     val total = day + night
     val target = reference(age, 0)
-    val evaluated = finished && confirmed && regular && target != null
+    val evaluated = hasSleep && finished && confirmed && regular && target != null
     val debt = if (evaluated) (target!!.low * 60L - total).coerceAtLeast(0) else null
     val within = evaluated && total in target!!.low * 60L..target.high * 60L
     val status get() = when {
         !finished -> "Ещё идёт"
+        !hasSleep -> "Нет записей сна • без оценки"
         !confirmed -> "Данные неполные"
         !regular -> "Перевод часов • без оценки"
         !evaluated -> "Без оценки"
@@ -63,10 +64,10 @@ fun Family.report(c: Child, date: LocalDate, now: Long): Report {
     var day = 0L
     var night = 0L
     var count = 0
-    var found = false
+    var pauses = 0
     for (e in events) {
         if (!e.sleep || e.child != c.id || e.start >= end || (e.end ?: now) <= start) continue
-        found = true
+        pauses += e.pauses.count { it.start in start until end }
         val length = e.segments(now).sumOf { (a,b) -> (minOf(end,b) - maxOf(start,a)).coerceAtLeast(0) }
         if (e.kind == Kind.NIGHT) night += length else {
             day += length
@@ -74,7 +75,7 @@ fun Family.report(c: Child, date: LocalDate, now: Long): Report {
         }
     }
     return Report(date, day, night, count, if (c.compare) c.age(date) else -1, now >= end,
-        key(c,date) in confirmed, end-start == 86400L, found)
+        key(c,date) in confirmed, end-start == 86400L, day + night > 0, pauses)
 }
 
 fun Family.debt(c: Child, date: LocalDate, now: Long): List<Long> {
@@ -83,15 +84,3 @@ fun Family.debt(c: Child, date: LocalDate, now: Long): List<Long> {
 }
 
 data class Reminder(val at: Long, val ids: List<String>, val names: String)
-
-fun Family.schedule(now: Long): List<Reminder> = children.mapNotNull { child ->
-    if (!child.reminders || active(child) != null) return@mapNotNull null
-    val date = today(now)
-    val bed = date.shift(if (now.hm(zone) >= child.bedtime) 1 else 0).at(child.bedtime, zone)
-    val nap = last(child)?.plus(child.awake * 60L)
-    val prepare = child.prepare * 60L
-    val target = snoozed[child.id]?.takeIf { it > now } ?: minOf(bed, nap?.takeIf { it - prepare > now } ?: bed) - prepare
-    if (target > now) target to child else null
-}.groupBy({ it.first / 60 }, { it }).map { (_, group) ->
-    Reminder(group.minOf { it.first }, group.map { it.second.id }, group.joinToString { it.second.name })
-}.sortedBy { it.at }

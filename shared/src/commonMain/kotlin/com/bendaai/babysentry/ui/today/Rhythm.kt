@@ -1,0 +1,86 @@
+package com.bendaai.babysentry.ui.today
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.navigation.*
+import com.bendaai.babysentry.ui.components.*
+
+@Composable
+internal fun Rhythm(m: Model) {
+    val f = m.family
+    val date = f.reportDate(m.now)
+    val (start, end) = f.bounds(date)
+    var scale by remember { mutableIntStateOf(1) }
+    val scroll = rememberScrollState()
+    Panel {
+        TextButton({ m.tab(Page.DIARY) }) { Heading("Ритм суток ›") }
+        Hint(f.periodLabel(date))
+        Choices(listOf("1×", "2×", "4×", "8×"), listOf(1, 2, 4, 8).indexOf(scale)) { scale = 1 shl it }
+        Hint("Полоса · сон    ● еда    ◆ занятие    │ сейчас ${m.now.hm(f.zone)}")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = maxOf(maxWidth, 300.dp * LocalDensity.current.fontScale) * scale
+            fun position(t: Long) = width * ((t - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+            LaunchedEffect(scale, date, scroll.maxValue) {
+                val progress = (m.now - start).toFloat() / (end - start)
+                scroll.scrollTo((progress * scroll.maxValue).toInt())
+            }
+            Column(Modifier.horizontalScroll(scroll).width(width)) {
+                val tickSeconds = 14400L / scale
+                Box(Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
+                    for (tick in start until end step tickSeconds) {
+                        HintAt(tick.hm(f.zone), Modifier.offset(x = position(tick)))
+                    }
+                }
+                f.children.forEach { c ->
+                    val tint = c.tint()
+                    val rows = remember(f, c, date) {
+                        f.events.filter { it.child == c.id && it.start < end && (it.start >= start || it.sleep && (it.end ?: end) > start) }
+                    }
+                    val total = remember(f, c, m.now / 60) { f.report(c, date, m.now).total }
+                    Text("${c.symbol} ${c.name} · ${duration(total)}", Modifier.offset { androidx.compose.ui.unit.IntOffset(scroll.value, 0) }, color = tint)
+                    Box(Modifier.fillMaxWidth().height(124.dp).background(colors.surfaceVariant, RoundedCornerShape(8.dp))) {
+                        for (tick in start until end step tickSeconds) {
+                            Box(Modifier.offset(x = position(tick)).width(1.dp).fillMaxHeight().background(colors.outline))
+                        }
+                        rows.forEach { e ->
+                            if (e.sleep) {
+                                e.segments(m.now).forEach { (a, b) ->
+                                    val left = position(a)
+                                    val length = position(b) - left
+                                    if (length > 0.dp) Box(Modifier.offset(x = left, y = 4.dp)
+                                        .width(length).height(32.dp).background(tint, RoundedCornerShape(4.dp))
+                                        .semantics { contentDescription = "${c.name} ${e.label} ${a.hm(f.zone)} — ${b.hm(f.zone)}" }
+                                        .clickable { m.edit(e) })
+                                }
+                            } else {
+                                Box(Modifier.offset(x = (position(e.start) - 22.dp).coerceIn(0.dp, width - 44.dp),
+                                    y = if (e.kind == Kind.FEED) 36.dp else 80.dp)
+                                    .size(44.dp).clickable { m.edit(e) }
+                                    .semantics { contentDescription = "${c.name} ${e.label} ${e.start.hm(f.zone)}" },
+                                    contentAlignment = Alignment.Center) {
+                                    Text(if (e.kind == Kind.FEED) "●" else "◆", color = tint)
+                                }
+                            }
+                        }
+                        Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
+                    }
+                }
+            }
+        }
+        Action("Статистика сна ›") { m.tab(Page.STATS) }
+    }
+}
+
+@Composable
+private fun HintAt(time: String, modifier: Modifier) {
+    Box(modifier) { Hint(time) }
+}

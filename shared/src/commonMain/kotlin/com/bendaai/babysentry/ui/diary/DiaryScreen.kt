@@ -10,37 +10,70 @@ import com.bendaai.babysentry.ui.components.*
 fun DiaryScreen(m: Model, report: Boolean) {
     val f = m.family
     val date = if (report) m.selected else m.diaryDate
-    val (a,b) = if (report) f.bounds(date) else
-        date.at("00:00",f.zone) to date.shift(1).at("00:00",f.zone)
+    var days by remember { mutableIntStateOf(1) }
+    var kind by remember { mutableStateOf<Kind?>(null) }
+    var food by remember { mutableStateOf<Food?>(null) }
+    var search by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val first = date.shift(1 - days)
+    val (a, b) = if (report) f.bounds(date) else f.edge(first, "00:00") to f.edge(date.shift(1), "00:00")
+    val period = remember(m.historyRevision, a, b) { m.period(a, b) }
     if (report) {
         TextButton({ m.tab(Page.STATS) }) { Text("‹ Статистика") }
         Heading("Записи за $date")
-        Hint("${date.shift(-1)} 18:00 — $date 18:00")
+        Hint(f.periodLabel(date))
     } else {
         Heading("Дневник")
-        DateLine(date, f.today(m.now)) { m.diaryDate = it }
+        DateLine(m, date, f.today(m.now)) { m.diaryDate = it }
+        val periods = listOf(1, 7, 30)
+        Choices(listOf("День", "7 дней", "30 дней"), periods.indexOf(days)) { days = periods[it] }
+        if (days > 1) Hint("$first — $date")
         Choices(listOf("Все") + f.children.map { it.name },
-            f.children.indexOfFirst { it.id == m.filter } + 1) { m.filter = f.children.getOrNull(it-1)?.id }
+            f.children.indexOfFirst { it.id == m.filter } + 1) { m.filter = f.children.getOrNull(it - 1)?.id }
+        Action(if (expanded) "Скрыть фильтры" else "Фильтры · ${kind?.label ?: "Все события"}") { expanded = !expanded }
+        if (expanded) {
+            Choices(listOf("Все события") + Kind.entries.map { it.label }, (kind?.ordinal ?: -1) + 1) {
+                kind = Kind.entries.getOrNull(it - 1)
+                food = null
+            }
+            if (kind == Kind.FEED) {
+                Choices(listOf("Все виды") + Food.entries.map { it.label }, (food?.ordinal ?: -1) + 1) {
+                    food = Food.entries.getOrNull(it - 1)
+                }
+            }
+            Field("Поиск по заметкам и названиям", search) { search = it }
+            TextButton({ kind = null; food = null; search = ""; m.filter = null; days = 1 }) { Text("Сбросить фильтры") }
+        } else if (search.isNotBlank() || food != null) Hint(listOfNotNull(food?.label, search).joinToString(" · "))
     }
     if (report && b <= m.now) f.children.filter { it.birth <= date.toString() }.forEach { c ->
-        val key = f.key(c,date)
-        val confirmed = key in f.confirmed
-        Action(c.name + if (confirmed) " • Снять отметку" else " • Подтвердить записи") {
-            m.save { it.copy(confirmed = if (confirmed) it.confirmed - key else it.confirmed + key) }
+        val key = f.key(c, date)
+        val r = period.report(c, date, m.now)
+        if (!r.hasSleep) {
+            Hint("${c.name} · Нет записей сна. Эти сутки исключены из расчёта недобора.")
+        } else {
+            if (r.night == 0L) Hint("${c.name} · Проверьте, не пропущен ли ночной сон.")
+            Action(c.name + if (r.confirmed) " • Снять отметку" else " • Подтвердить записи") {
+                m.save { it.copy(confirmed = if (r.confirmed) it.confirmed - key else it.confirmed + key) }
+            }
         }
     }
-    val rows = f.events.filter { e ->
-        val overlaps = e.start >= a || (e.end ?: if (e.sleep) m.now else e.start) > a
-        (report || m.filter == null || m.filter == e.child) && e.start < b &&
-            (overlaps || !report && e.kind == Kind.NIGHT && e.start >= date.shift(-1).at("18:00", f.zone))
-    }.sortedByDescending { it.start }
+    val rows = remember(period, m.filter, kind, food, search, report) {
+        period.events.asReversed().filter { e ->
+            report || ((m.filter == null || m.filter == e.child) && (kind == null || e.kind == kind) &&
+                (food == null || e.food == food) && (e.note.contains(search.trim(), true) || e.title.contains(search.trim(), true)))
+        }
+    }
+    var count by remember(rows) { mutableIntStateOf(30) }
     Panel {
-        if (rows.isEmpty()) Hint("Пока нет записей")
-        rows.forEach { e ->
-            if (e.start < a) Hint("Накануне · ${f.today(e.start)}")
+        if (rows.isEmpty()) Hint(if (period.events.isEmpty()) "Пока нет записей" else "Ничего не найдено")
+        rows.take(count).forEachIndexed { index, e ->
+            if ((days > 1 || report || e.start < a) && (index == 0 || f.today(rows[index - 1].start) != f.today(e.start))) {
+                Hint(f.today(e.start).toString())
+            }
             EventLine(f.children.first { it.id == e.child }, e, f.zone, m.now) { m.edit(e) }
             HorizontalDivider()
         }
-        Action("＋ Добавить запись", primary = true) { m.edit() }
+        if (rows.size > count) Action("Показать ещё · осталось ${rows.size - count}") { count += 30 }
+        Action("＋ Добавить запись", primary = true) { m.edit(kind = kind ?: Kind.DAY) }
     }
 }

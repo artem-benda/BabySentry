@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
@@ -31,7 +32,8 @@ fun ProfilesScreen(m: Model, existing: Child?) {
             val c = drafts[slot]
             Text("${c.symbol} Ребёнок ${slot+1}", color = c.tint())
             Field("Имя", c.name) { drafts[slot] = c.copy(name = it) }
-            TemporalField("Дата рождения • ГГГГ-ММ-ДД", c.birth, TemporalFormat.DATE) { drafts[slot] = c.copy(birth = it) }
+            TemporalField("Дата рождения • ГГГГ-ММ-ДД", c.birth, TemporalFormat.DATE, zone = family.zone,
+                error = if (c.birth > family.today(m.now).toString()) "Дата в будущем" else null) { drafts[slot] = c.copy(birth = it) }
             val other = if (index > 0) drafts[0] else family.children.firstOrNull { it.id != c.id }
             if (other != null) TextButton({ drafts[slot] = c.copy(birth = other.birth) }) {
                 Text("Скопировать дату • ${other.name}")
@@ -44,14 +46,20 @@ fun ProfilesScreen(m: Model, existing: Child?) {
             Toggle("Сравнивать сон с ориентирами", c.compare) { drafts[slot] = c.copy(compare = it) }
             Toggle("Напоминать об укладывании", c.reminders) { drafts[slot] = c.copy(reminders = it) }
             Hint("Режим для определения типа сна • ЧЧ:ММ")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TemporalField("Отбой", c.bedtime, TemporalFormat.TIME, Modifier.weight(1f)) { drafts[slot] = c.copy(bedtime = it) }
-                TemporalField("Подъём", c.rise, TemporalFormat.TIME, Modifier.weight(1f)) { drafts[slot] = c.copy(rise = it) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TemporalField("Отбой", c.bedtime, TemporalFormat.TIME, Modifier.widthIn(min = 138.dp).weight(1f), zone = family.zone) { drafts[slot] = c.copy(bedtime = it) }
+                TemporalField("Подъём", c.rise, TemporalFormat.TIME, Modifier.widthIn(min = 138.dp).weight(1f),
+                    zone = family.zone, error = if (c.rise.isNotBlank() && c.bedtime == c.rise) "Подъём совпадает с отбоем" else null) { drafts[slot] = c.copy(rise = it) }
             }
-            Field("Рекомендуемое бодрствование, мин", awake[slot]) { awake[slot] = it }
-            Hint("Укладывание ±15 минут от ориентира. Пробуждение — по истории минимум трёх снов того же типа.")
-            if (c.reminders) {
-                Field("Подготовка, мин", prepare[slot]) { prepare[slot] = it }
+            Toggle("Учитывать историю бодрствования", c.adaptive) { drafts[slot] = c.copy(adaptive = it) }
+            Field(if (c.adaptive) "Запасной интервал, мин" else "Бодрствование, мин", awake[slot],
+                keyboard = KeyboardType.Number, error = if ((awake[slot].toIntOrNull() ?: 0) <= 0) "Введите число больше 0" else null) {
+                awake[slot] = it
+            }
+            Hint("Окно сна ±15 мин. Для адаптации нужны 3 интервала за 14 дней, для пробуждения — 3 сна того же типа.")
+            Field("Подготовка, мин", prepare[slot], keyboard = KeyboardType.Number,
+                error = if ((prepare[slot].ifBlank { "0" }.toIntOrNull() ?: -1) < 0) "Введите число от 0" else null) {
+                prepare[slot] = it
             }
             HorizontalDivider()
         }
@@ -62,7 +70,7 @@ fun ProfilesScreen(m: Model, existing: Child?) {
                     val label = c.name.ifBlank { "Ребёнок ${c.slot + 1}" }
                     c.copy(
                         awake = parseMinutes(awake[c.slot], "$label • Бодрствование"),
-                        prepare = if (!c.reminders) c.prepare else parseMinutes(prepare[c.slot].ifBlank { "0" }, "$label • Подготовка", allowZero = true),
+                        prepare = parseMinutes(prepare[c.slot].ifBlank { "0" }, "$label • Подготовка", allowZero = true),
                     )
                 }
                 f.copy(children = (f.children.filterNot { it.id == existing?.id } + updated).sortedBy { it.slot })

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,8 +25,12 @@ fun SleepStatsScreen(m: Model) {
     val current = f.reportDate(m.now)
     val dates = (1-m.days..0).map { m.reportDate.shift(it) }
     val selected = if (m.selected in dates) m.selected else dates.last()
-    val reports = remember(f,dates,m.now / 60) {
-        f.children.associateWith { c -> dates.map { f.report(c,it,m.now) } }
+    val previous = dates.map { it.shift(-m.days) }
+    val history = remember(m.historyRevision, dates) {
+        m.period(f.bounds(minOf(previous.first(), dates.first().shift(-3))).first, f.bounds(dates.last()).second)
+    }
+    val reports = remember(history, dates, m.now / 60) {
+        f.children.associateWith { c -> dates.map { history.report(c, it, m.now) } }
     }
     val scroll = rememberScrollState()
     LaunchedEffect(m.days) { scroll.scrollTo(scroll.maxValue) }
@@ -35,25 +40,25 @@ fun SleepStatsScreen(m: Model) {
         m.days = periods[it]
         m.selected = m.reportDate
     }
-    DateLine(m.reportDate,current) { m.reportDate = it; m.selected = it }
-    Hint("Выбрано • ${selected.shift(-1)} 18:00 — $selected 18:00")
+    DateLine(m, m.reportDate,current, report = true) { m.reportDate = it; m.selected = it }
+    Hint("Выбрано • ${f.periodLabel(selected)}")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 600.dp
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             reports.forEach { (c,rows) ->
                 val r = rows.first { it.date == selected }
-                Panel(Modifier.weight(1f),compact) {
+                Panel(Modifier.widthIn(min = 156.dp * LocalDensity.current.fontScale).weight(1f),compact) {
                     Text("${c.symbol} ${c.name}", color = c.tint())
                     SleepMetric(r, 0, c.tint())
                     Hint(r.status)
                     if (c.compare) {
                         val evaluated = rows.count { it.evaluated }
                         if (evaluated > 0) Hint("В диапазоне ${rows.count { it.within }} из $evaluated")
-                        val debt = f.debt(c,selected,m.now)
+                        val debt = remember(history, selected, current, c) { history.debt(c, selected, m.now) }
                         if (debt.isNotEmpty()) Hint("Недобор ${duration(debt.sum())} за ${debt.size} из 3 суток")
                     }
                     if (r.finished && selected.toString() >= c.birth) {
-                        Action(if (r.confirmed) "Проверено" else "Проверить") {
+                        Action(if (r.confirmed && r.hasSleep) "Проверено" else "Проверить") {
                             m.selected = selected
                             m.stack.add(Page.REPORT)
                         }
@@ -65,6 +70,30 @@ fun SleepStatsScreen(m: Model) {
     Action("Открыть записи за $selected") {
         m.selected = selected
         m.stack.add(Page.REPORT)
+    }
+    Panel {
+        Heading("Сравнение периодов")
+        Hint("${dates.first()} — ${dates.last()} · предыдущие ${previous.first()} — ${previous.last()}")
+        Hint("Средние за завершённые сутки с записями сна, включая неподтверждённые. Пробуждения — ночные паузы.")
+        reports.forEach { (c, rows) ->
+            val (recent, before) = remember(history, c, dates, current) {
+                history.trends(c, rows) to history.trends(c, previous.map { history.report(c, it, m.now) })
+            }
+            Text("${c.symbol} ${c.name} · суток с записями ${recent.days}", color = c.tint())
+            if (recent.missing > 0) Hint("Нет сна в дневнике за ${recent.missing} сут. Проверьте пропуски.")
+            if (recent.days > 0) {
+                val delta = before.average?.let { recent.average!! - it }
+                val change = when {
+                    delta == null -> "нет данных для сравнения"
+                    delta == 0L -> "без изменений"
+                    else -> (if (delta > 0) "+" else "−") + duration(kotlin.math.abs(delta))
+                }
+                Text("Сон за сутки · ${duration(recent.average!!)} ($change)")
+                Hint("Отбой · ${recent.bedtime ?: "—"}   /   ранее ${before.bedtime ?: "—"}")
+                Hint("Подъём · ${recent.rise ?: "—"}   /   ранее ${before.rise ?: "—"}")
+                Hint("Пробуждения · ${recent.awakenings}   /   ранее ${if (before.days > 0) before.awakenings else "—"}")
+            } else Hint("Нет завершённых суток с записями сна")
+        }
     }
     Hint("Штриховка • неполные данные. Полоса или пунктир • ориентир. Нажмите на дату для подробностей.")
     metrics.forEachIndexed { metric,title ->

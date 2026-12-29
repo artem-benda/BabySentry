@@ -2,6 +2,8 @@ package com.bendaai.babysentry.ui.settings
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
@@ -21,6 +23,46 @@ fun SettingsScreen(m: Model) {
                 m.save { it.copy(zoneId = parseZone(zone), confirmed = emptySet()) }
             }
         }
+    }
+    Panel {
+        Heading("Быстрый выбор времени")
+        Hint("Интервалы в минутах. На кнопках записи будет время по часам.")
+        val options = listOf(5, 10, 15, 20, 30)
+        options.forEach { minutes ->
+            val example = f.copy(intervals = listOf(minutes)).quickTimes(m.now).last().hm(f.zone)
+            Toggle("$example · $minutes мин", minutes in f.intervals) { enabled ->
+                m.save {
+                    val chosen = if (enabled) it.intervals + minutes else it.intervals - minutes
+                    it.copy(intervals = chosen.sorted(), roundTimes = it.roundTimes && chosen.all { n -> n % 10 == 0 })
+                }
+            }
+        }
+        if (f.intervals.all { it % 10 == 0 }) {
+            Toggle("Круглое время с шагом 10 минут", f.roundTimes) { round -> m.save { it.copy(roundTimes = round) } }
+        } else Hint("Для шага 5 или 15 минут используется точное время.")
+        Hint("Сейчас варианты · " + f.quickTimes(m.now).joinToString("   ") { it.hm(f.zone) })
+    }
+    Panel {
+        Heading("Граница отчётных суток")
+        var boundary by remember(f.boundary) { mutableStateOf(f.boundary) }
+        TemporalField("Конец суток", boundary, TemporalFormat.TIME, zone = f.zone) { boundary = it }
+        Hint("Сейчас · ${f.periodLabel(f.reportDate(m.now))}")
+        if (boundary != f.boundary && runCatching { parseTime(boundary, "") }.isSuccess) {
+            val proposed = f.copy(boundary = boundary, confirmed = emptySet())
+            val first = remember(m.historyRevision) { m.firstDate() }
+            val end = proposed.reportDate(m.now)
+            Hint("Новые сутки · ${proposed.periodLabel(end)}")
+            if (first != null) Hint("Будут пересчитаны все периоды с $first по $end. Время событий сохранится.")
+            if (f.confirmed.isNotEmpty()) Hint("Подтверждений будет снято · ${f.confirmed.size}")
+            Action("Применить границу") { m.save { proposed } }
+        }
+    }
+    Panel {
+        Heading("Уведомления")
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { m.checkAlerts() }
+        Text(m.alertStatus)
+        Action("Разрешения уведомлений") { m.enableAlerts() }
+        Action("Тестовое уведомление") { m.testAlerts() }
     }
     f.children.forEach { child ->
         Panel {

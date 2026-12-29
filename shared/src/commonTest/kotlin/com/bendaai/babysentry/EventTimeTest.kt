@@ -13,7 +13,7 @@ class EventTimeTest {
         val opened = "2026-01-01 00:15".parse(zone, "Время")
         assertEquals(
             listOf("2026-01-01 00:15", "2026-01-01 00:05", "2025-12-31 23:55", "2025-12-31 23:45"),
-            eventTimes(opened).map { it.stamp(zone) },
+            Family(zoneId = zone.id, roundTimes = false).quickTimes(opened).map { it.stamp(zone) },
         )
     }
 

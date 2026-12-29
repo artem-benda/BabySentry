@@ -5,13 +5,29 @@ import com.bendaai.babysentry.domain.sleep.Reminder
 import com.bendaai.babysentry.navigation.Alerts
 
 class IosAlerts(
-    private val requestPermission: () -> Unit,
+    private val ask: (Boolean) -> Unit,
+    private val checkPermission: () -> Unit,
+    private val sendTest: () -> Unit,
     private val update: (List<Reminder>) -> Unit,
 ) : Alerts {
     private var handler: ((List<String>, Boolean) -> Unit)? = null
     private var pending: Pair<List<String>,Boolean>? = null
 
-    override fun enable() = requestPermission()
+    private var onStatus: ((String) -> Unit)? = null
+
+    override fun status(result: (String) -> Unit) {
+        onStatus = result
+        checkPermission()
+    }
+
+    fun permissionStatus(message: String) {
+        onStatus?.invoke(message)
+        onStatus = null
+    }
+
+    override fun test() = sendTest()
+    override fun requestPermission() = ask(false)
+    override fun enable() = ask(true)
     override fun replace(reminders: List<Reminder>) = update(reminders)
     override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
         this.handler = handler

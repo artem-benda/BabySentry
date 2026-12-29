@@ -8,7 +8,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.bendaai.babysentry.domain.sleep.Reminder
+import android.provider.Settings
+import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.data.Database
+import kotlin.concurrent.thread
 import com.bendaai.babysentry.navigation.Alerts
 
 private const val CHANNEL = "bedtime"
@@ -25,8 +28,41 @@ class MainActivity : ComponentActivity(), Alerts {
         setContent { App(file.absolutePath, this@MainActivity) }
     }
 
+    private var requested = false
+
+    override fun requestPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !requested &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requested = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
     override fun enable() {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        val alreadyRequested = requested
+        requestPermission()
+        if (alreadyRequested == requested) {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+
+    override fun status(result: (String) -> Unit) {
+        val manager = getSystemService(NotificationManager::class.java)
+        result(when {
+            !manager.areNotificationsEnabled() -> "Уведомления запрещены системой"
+            manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                "Канал «Укладывание» отключён"
+            else -> "Уведомления разрешены"
+        })
+    }
+
+    override fun test() {
+        val manager = getSystemService(NotificationManager::class.java)
+        check(manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {
+            "Разрешите уведомления в настройках Android"
+        }
+        manager.notify(10, Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_sleep)
+            .setContentTitle("BabySentry").setContentText("Тестовое уведомление").setAutoCancel(true).build())
     }
 
     override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
@@ -45,22 +81,47 @@ class MainActivity : ComponentActivity(), Alerts {
         handler?.invoke(ids, intent.action == "snooze")
     }
 
-    override fun replace(reminders: List<Reminder>) {
-        val alarms = getSystemService(AlarmManager::class.java)
-        val notifications = getSystemService(NotificationManager::class.java)
-        notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Укладывание",NotificationManager.IMPORTANCE_DEFAULT))
-        for (index in 0..2) {
-            val reminder = reminders.getOrNull(index)
-            val message = Intent(this, BedtimeReceiver::class.java).putExtra("index",index)
-            if (reminder != null) {
-                message.putStringArrayListExtra("children",ArrayList(reminder.ids))
-                message.putExtra("names", reminder.names)
+    override fun replace(reminders: List<Reminder>) = scheduleAlarms(reminders)
+}
+
+class RestoreReminders : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val file = context.getDatabasePath("family.db")
+        if (!file.exists()) return
+        val pending = goAsync()
+        thread {
+            try {
+                val db = Database(file.absolutePath)
+                try {
+                    context.scheduleAlarms(db.load().schedule(timestamp()))
+                } finally {
+                    db.close()
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("BabySentry", "Не удалось восстановить напоминания", error)
+            } finally {
+                pending.finish()
             }
-            val pending = PendingIntent.getBroadcast(this,index,message,FLAGS)
-            alarms.cancel(pending)
-            notifications.cancel(index)
-            if (reminder != null) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,reminder.at*1000,pending)
         }
+    }
+}
+
+private fun Context.scheduleAlarms(reminders: List<Reminder>) {
+    val alarms = getSystemService(AlarmManager::class.java)
+    val notifications = getSystemService(NotificationManager::class.java)
+    notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Укладывание",NotificationManager.IMPORTANCE_DEFAULT))
+    for (index in 0..2) {
+        val reminder = reminders.getOrNull(index)
+        val message = Intent(this, BedtimeReceiver::class.java).putExtra("index",index)
+        if (reminder != null) {
+            message.putStringArrayListExtra("children",ArrayList(reminder.ids))
+            message.putExtra("names", reminder.names)
+        }
+        val pending = PendingIntent.getBroadcast(this,index,message,FLAGS)
+        alarms.cancel(pending)
+        notifications.cancel(index)
+        if (reminder != null) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,reminder.at*1000,pending)
     }
 }
 

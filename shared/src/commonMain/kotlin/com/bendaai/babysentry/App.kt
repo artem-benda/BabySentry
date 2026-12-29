@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -55,29 +57,38 @@ fun App(path: String, alerts: Alerts) {
                     if (m.selected == m.reportDate) m.selected = f.reportDate(t)
                     m.reportDate = f.reportDate(t)
                 }
+                val minuteChanged = m.now / 60 != t / 60
                 m.now = t
+                if (minuteChanged) m.refreshAlerts(timer = true)
             }
         }
     }
     MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                val wide = maxWidth > 800.dp
+                val wide = maxWidth > 860.dp * LocalDensity.current.fontScale
                 if (m.family.children.isEmpty()) {
                     Column(Modifier.widthIn(max = 540.dp).verticalScroll(rememberScrollState()).padding(20.dp)) {
                         ProfilesScreen(m, null)
                     }
                 } else Column(Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Image(painterResource(Res.drawable.babysentry), null, Modifier.size(32.dp))
                             Heading("BabySentry")
                         }
                         if (wide) Tabs(m)
-                        Action("＋ Добавить", primary = true) { m.edit() }
+                        if (wide) Action("＋ Добавить", primary = true) { m.edit() }
                     }
                     m.warning?.let { Hint(it) }
+                    m.quickStart?.let { event ->
+                        val name = m.family.children.first { it.id == event.child }.name
+                        TextButton({ m.undoStart() },
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Text("$name · ${event.kind.label} с ${event.start.hm(m.family.zone)} · Отменить")
+                        }
+                    }
                     m.undo?.let { event ->
                         TextButton({ m.write(event) }) { Text("Запись удалена • Отменить") }
                     }
@@ -94,7 +105,10 @@ fun App(path: String, alerts: Alerts) {
                                 }
                             }
                         } })
-                    if (!wide) Tabs(m, Modifier.fillMaxWidth())
+                    if (!wide) {
+                        Action("＋ Добавить запись", Modifier.fillMaxWidth().padding(horizontal = 12.dp), primary = true) { m.edit() }
+                        Tabs(m, Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
@@ -126,13 +140,13 @@ fun App(path: String, alerts: Alerts) {
 
 @Composable
 private fun Tabs(m: Model, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
         Page.entries.take(4).forEach { page ->
             val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT
-            TextButton({ m.tab(page) }, contentPadding = PaddingValues(4.dp)) {
+            TextButton({ m.tab(page) }, Modifier.semantics { this.selected = selected; role = Role.Tab }, contentPadding = PaddingValues(4.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val tint = if (selected) colors.primary else colors.onSurfaceVariant
-                    Text(listOf("☾", "▤", "▥", "⚙")[page.ordinal], color = tint)
+                    Text(listOf("☾", "▤", "▥", "⚙")[page.ordinal], Modifier.clearAndSetSemantics {}, color = tint)
                     Text(page.title, color = tint, style = MaterialTheme.typography.labelMedium)
                 }
             }

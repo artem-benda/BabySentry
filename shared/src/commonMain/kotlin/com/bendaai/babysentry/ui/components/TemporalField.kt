@@ -1,12 +1,16 @@
 package com.bendaai.babysentry.ui.components
 
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import com.bendaai.babysentry.domain.sleep.*
+import kotlinx.datetime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
@@ -42,22 +46,64 @@ enum class TemporalFormat(private val pattern: String) : VisualTransformation {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TemporalField(
     label: String,
     value: String,
     format: TemporalFormat,
     modifier: Modifier = Modifier,
+    zone: TimeZone = TimeZone.currentSystemDefault(),
+    error: String? = null,
     change: (String) -> Unit,
 ) {
-    OutlinedTextField(
-        value = value.filter { it in '0'..'9' },
-        onValueChange = { format.format(it)?.let(change) },
-        visualTransformation = format,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        label = { Text(label) },
-    )
+    var calendar by remember { mutableStateOf(false) }
+    var clock by remember { mutableStateOf(false) }
+    val issue = error ?: if (value.isBlank()) null else runCatching {
+        when (format) {
+            TemporalFormat.DATE -> parseDate(value, label)
+            TemporalFormat.TIME -> parseTime(value, label)
+            TemporalFormat.DATE_TIME -> value.parse(zone, label)
+        }
+    }.exceptionOrNull()?.message?.substringAfter(" — ")
+    Column(modifier) {
+        OutlinedTextField(
+            value = value.filter { it in '0'..'9' },
+            onValueChange = { format.format(it)?.let(change) },
+            visualTransformation = format,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+            isError = issue != null,
+            supportingText = issue?.let { { Text(it) } },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            label = { Text(label) },
+        )
+        FlowRow {
+            if (format != TemporalFormat.TIME) TextButton({ calendar = true }) { Text("Дата") }
+            if (format != TemporalFormat.DATE) TextButton({ clock = true }) { Text("Время") }
+        }
+    }
+    if (calendar || clock) {
+        val today = timestamp().local(zone)
+        val date = LocalDate.Formats.ISO.parseOrNull(value.substringBefore(' ')) ?: today.date
+        val time = LocalTime.Formats.ISO.parseOrNull(value.substringAfter(' ')) ?: today.time
+        if (calendar) CalendarDialog(minOf(today.date, date), today.date, { calendar = false }) {
+            calendar = false
+            change(if (format == TemporalFormat.DATE) it.toString() else "$it ${time.toString().take(5)}")
+        }
+        if (clock) {
+            val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
+            AlertDialog({ clock = false },
+                text = { Box(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
+                    TimePicker(state, layoutType = TimePickerLayoutType.Vertical)
+                } },
+                confirmButton = { TextButton({
+                    val hm = LocalTime(state.hour, state.minute).toString().take(5)
+                    change(if (format == TemporalFormat.TIME) hm else "$date $hm")
+                    clock = false
+                }) { Text("Выбрать") } },
+                dismissButton = { TextButton({ clock = false }) { Text("Отмена") } })
+        }
+    }
 }
