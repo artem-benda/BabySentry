@@ -73,6 +73,18 @@ fun SleepStatsScreen(m: Model) {
             }
         }
     }
+    val shared = remember(history, selected, m.now / 60) { history.sharedSleep(selected, m.now) }
+    if (shared != null) {
+        Panel {
+            Text("Одновременный сон · " + if (shared.missing.isEmpty()) duration(shared.total) else "—",
+                color = colors.primary)
+            when {
+                shared.missing.isNotEmpty() -> Hint("Нет записей сна · " + shared.missing.joinToString { it.name })
+                shared.spans.isEmpty() -> Hint("За выбранные сутки сны не пересекались")
+                else -> Hint(shared.spans.joinToString("  ·  ") { "${it.start.hm(f.zone)}–${it.end.hm(f.zone)}" })
+            }
+        }
+    }
     Action("Открыть записи за $selected") {
         m.selected = selected
         m.stack.add(Page.REPORT)

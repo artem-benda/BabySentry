@@ -16,7 +16,7 @@ import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 
 @Composable
-internal fun Rhythm(m: Model) {
+internal fun Rhythm(m: Model, shared: SharedSleep?) {
     val f = m.family
     val date = f.reportDate(m.now)
     val (start, end) = f.bounds(date)
@@ -44,6 +44,20 @@ internal fun Rhythm(m: Model) {
                 Box(Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                     for (tick in start until end step tickSeconds) {
                         HintAt(tick.hm(f.zone), Modifier.offset(x = position(tick)))
+                    }
+                }
+                if (shared != null && shared.spans.isNotEmpty()) {
+                    Text("Все спали · ${duration(shared.total)}",
+                        Modifier.offset { androidx.compose.ui.unit.IntOffset(scroll.value, 0) }, color = colors.primary)
+                    Box(Modifier.fillMaxWidth().height(16.dp).background(colors.surfaceVariant, RoundedCornerShape(4.dp))) {
+                        for (span in shared.spans) {
+                            Box(Modifier.offset(x = position(span.start)).width(position(span.end) - position(span.start))
+                                .fillMaxHeight().background(colors.primary, RoundedCornerShape(4.dp))
+                                .semantics {
+                                    contentDescription = "Общий сон ${span.start.hm(f.zone)} — ${span.end.hm(f.zone)}"
+                                })
+                        }
+                        Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
                     }
                 }
                 f.children.forEach { c ->

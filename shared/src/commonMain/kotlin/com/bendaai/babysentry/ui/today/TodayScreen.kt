@@ -24,6 +24,8 @@ fun TodayScreen(m: Model, wide: Boolean) {
     val f = m.family
     val date = f.today(m.now)
     val forecasts = remember(f, m.now / 60) { f.children.associateWith { f.predict(it, m.now) } }
+    val plan = remember(f, m.now / 60) { f.familyPlan(m.now, forecasts) }
+    val shared = remember(f, m.now / 60) { f.sharedSleep(f.reportDate(m.now), m.now) }
     val banner = f.banner(m.now, forecasts)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
@@ -47,6 +49,9 @@ fun TodayScreen(m: Model, wide: Boolean) {
             }
         }
     }
+    if (plan != null && shared != null) {
+        FamilySleepCard(f, plan, shared, m.now)
+    }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         f.children.forEach { child ->
@@ -56,10 +61,10 @@ fun TodayScreen(m: Model, wide: Boolean) {
         }
     }
     if (wide) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.weight(1f)) { Rhythm(m) }
+        Column(Modifier.weight(1f)) { Rhythm(m, shared) }
         Column(Modifier.weight(1f)) { Recent(m) }
     } else {
-        Rhythm(m)
+        Rhythm(m, shared)
         Recent(m)
     }
 }

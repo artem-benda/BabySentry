@@ -13,6 +13,7 @@ internal data class Prediction(
     val spread: Long = 0,
     val prepareAt: Long? = null,
     val target: Long? = null,
+    val expectedWake: Long? = null,
 ) {
     val confidence get() = when {
         samples == 0 -> "по настройкам"
@@ -43,41 +44,63 @@ private class Estimate(samples: List<Sample>) {
     val high = quantile(.75).coerceAtMost(middle * 3 / 2)
 }
 
-private fun Family.wakePrediction(sleep: Event, history: List<Event>): Prediction? {
-    if (sleep.paused) return null
-    val naps = mutableMapOf<kotlinx.datetime.LocalDate, Int>()
-    fun number(e: Event): Int {
-        if (e.kind != Kind.DAY) return 0
-        val date = today(e.start)
-        val index = (naps[date] ?: 0) + 1
-        naps[date] = index
-        return index
-    }
-    val matching = history.filter { it.kind == sleep.kind && it.end!! <= sleep.start }
-        .map { it to number(it) }
-    val index = number(sleep)
-    val same = matching.filter { it.second == index }
-    val useOrdinal = index > 0 && same.size >= 3
-    val samples = (if (useOrdinal) same else matching).map { (e, _) ->
-        Sample(e.length(sleep.start), ((sleep.start - e.start) / 86400).toInt())
+private fun Family.sleepHistory(child: Child, anchor: Long) = events.filter {
+    it.child == child.id && it.sleep && it.end != null && it.start in (anchor - 14 * 86400)..anchor
+}.sortedBy { it.start }
+
+private fun Family.wakePrediction(
+    start: Long,
+    kind: Kind,
+    history: List<Event>,
+    pausedSeconds: Long = 0,
+): Prediction? {
+    val matching = history.filter { it.kind == kind && it.end!! <= start }
+    val byDate = if (kind == Kind.DAY) matching.groupBy { today(it.start) } else emptyMap()
+    val index = byDate[today(start)].orEmpty().size
+    val same = byDate.values.mapNotNull { it.getOrNull(index) }
+    val useOrdinal = same.size >= 3
+    val samples = (if (useOrdinal) same else matching).map { e ->
+        Sample(e.length(start), ((start - e.start) / 86400).toInt())
     }
     if (samples.size < 3) return null
     val estimate = Estimate(samples)
-    val offset = sleep.start + sleep.pauses.sumOf { (it.end ?: it.start) - it.start }
+    val offset = start + pausedSeconds
+    val source = if (useOrdinal) "Дневной сон №${index + 1}" else kind.label
     return Prediction(
         SleepWindow(offset + estimate.low, offset + estimate.high, waking = true),
-        if (useOrdinal) "Дневной сон №$index" else sleep.kind.label,
-        estimate.count, estimate.high - estimate.low,
+        source, estimate.count, estimate.high - estimate.low,
+        expectedWake = offset + estimate.middle,
     )
+}
+
+// With no configured night hours, use only a clear pattern near this local time.
+internal fun Family.projectedWake(child: Child, start: Long): Long? {
+    val history = sleepHistory(child, start)
+    val kind = child.suggested(start.hm(zone)) ?: run {
+        val minute = start.local(zone).time.toSecondOfDay() / 60
+        val nearby = history.filter {
+            val delta = kotlin.math.abs(it.start.local(zone).time.toSecondOfDay() / 60 - minute)
+            minOf(delta, 1440 - delta) <= 120
+        }
+        val days = nearby.count { it.kind == Kind.DAY }
+        val nights = nearby.size - days
+        when {
+            days >= 3 && days > nights -> Kind.DAY
+            nights >= 3 && nights > days -> Kind.NIGHT
+            else -> return null
+        }
+    }
+    return wakePrediction(start, kind, history)?.expectedWake
 }
 
 internal fun Family.predict(child: Child, now: Long): Prediction? {
     val sleep = active(child)
     val anchor = sleep?.start ?: now
-    val history = events.filter {
-        it.child == child.id && it.sleep && it.end != null && it.start in (anchor - 14 * 86400)..anchor
-    }.sortedBy { it.start }
-    if (sleep != null) return wakePrediction(sleep, history)
+    val history = sleepHistory(child, anchor)
+    if (sleep != null) {
+        if (sleep.paused) return null
+        return wakePrediction(sleep.start, sleep.kind, history, sleep.pauses.sumOf { (it.end ?: it.start) - it.start })
+    }
 
     val woke = last(child)
     val gaps = history.zipWithNext().mapNotNull { (a, b) ->
