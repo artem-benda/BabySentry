@@ -94,18 +94,23 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
     }
     Panel(modifier, compact) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(tint))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("${child.symbol} ${child.name}", Modifier.weight(1f), color = tint, fontSize = 18.sp)
-            TextButton({
-                m.save { it.copy(children = it.children.map { c -> if (c == child) c.copy(compact = !c.compact) else c }) }
-            }, Modifier.size(48.dp).semantics {
-                contentDescription = if (child.compact) "Показать показатели · ${child.name}" else "Скрыть показатели · ${child.name}"
-                stateDescription = if (child.compact) "Карточка свёрнута" else "Карточка раскрыта"
-            }, contentPadding = PaddingValues(0.dp)) {
-                val angle = animateFloatAsState(if (child.compact) 180f else 0f,
-                    if (LocalMotion.current) tween(230) else snap(), label = "Показатели")
-                Text("▴", Modifier.graphicsLayer { rotationZ = angle.value }, fontSize = 20.sp)
+        val action = if (child.compact) "Показать сводку" else "Скрыть сводку"
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = action) { m.toggleSleepSummary(child.id) }
+                .semantics {
+                    stateDescription = if (child.compact) "Карточка свёрнута" else "Карточка раскрыта"
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("${child.symbol} ${child.name}", color = tint, fontSize = 18.sp)
+                Hint(action)
             }
+            val angle = animateFloatAsState(if (child.compact) 180f else 0f,
+                if (LocalMotion.current) tween(230) else snap(), label = "Показатели")
+            Text("▴", Modifier.padding(horizontal = 8.dp).graphicsLayer { rotationZ = angle.value }
+                .clearAndSetSemantics {}, color = colors.primary, fontSize = 20.sp)
         }
         val timer = when {
             e?.paused == true -> duration(m.now - e.pauses.last { it.end == null }.start)
@@ -118,6 +123,9 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
                 Text(time, fontSize = if (compact) 24.sp else 32.sp, lineHeight = 32.sp)
                 Hint(status)
             }
+        }
+        Reveal(!child.compact) {
+            SleepMetric(r, 0, tint)
         }
         if (e?.kind == Kind.NIGHT && e.pauses.isNotEmpty()) {
             val awake = e.pauses.sumOf { (it.end ?: m.now) - it.start }
@@ -169,7 +177,7 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
         Reveal(!child.compact, spacing = if (compact) 6.dp else 10.dp) {
             HorizontalDivider()
             Hint("${child.age(f.today(m.now))} мес.")
-            for (metric in listOf(0, 2, 1, 3)) SleepMetric(r, metric, tint)
+            for (metric in listOf(2, 1, 3)) SleepMetric(r, metric, tint)
         }
     }
 }

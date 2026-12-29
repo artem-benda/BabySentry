@@ -107,40 +107,55 @@ class Model(private val db: Database, private val alerts: Alerts) {
             .exceptionOrNull()?.let { "Не удалось обновить уведомления. Проверьте разрешения." }
     }
 
-    fun save(transform: (Family) -> Family): Boolean {
-        now = timestamp()
+    // A display preference must not consume undo or reschedule notifications.
+    fun toggleSleepSummary(childId: String) {
+        trySave {
+            val next = family.copy(children = family.children.map {
+                if (it.id == childId) it.copy(compact = !it.compact) else it
+            })
+            db.save(family, next, timestamp())
+            family = next
+        }
+    }
+
+    private fun trySave(block: () -> Unit): Boolean {
         return try {
-            val original = (sheet as? Sheet.Editor)?.event
-            val old = if (original != null && family.events.none { it.id == original.id }) {
-                family.copy(events = family.events + original)
-            } else family
-            val next = transform(old)
-            db.save(old, next, now)
-            family = db.load(now)
-            historyRevision++
-            if (old.zoneId != next.zoneId || old.boundary != next.boundary) {
-                reportDate = family.reportDate(now)
-                selected = reportDate
-                diaryDate = family.today(now)
-            }
-            if (next.children.none { it.id == filter }) filter = null
-            if (next.children.isEmpty()) tab(Page.TODAY)
-            sheet = null
-            undo = null
-            quickStart = null
-            refreshAlerts()
-            if (next.children.any { c -> c.reminders && old.children.none { it.id == c.id && it.reminders } }) {
-                try {
-                    alerts.requestPermission()
-                } catch (_: Exception) {
-                    warning = "Проверьте разрешение на уведомления"
-                }
-            }
+            block()
             true
         } catch (e: Exception) {
             error = if (e is IllegalArgumentException || e is IllegalStateException)
                 e.message ?: "Проверьте поля" else "Ошибка сохранения. Проверьте значения и повторите."
             false
+        }
+    }
+
+    fun save(transform: (Family) -> Family): Boolean = trySave {
+        now = timestamp()
+        val original = (sheet as? Sheet.Editor)?.event
+        val old = if (original != null && family.events.none { it.id == original.id }) {
+            family.copy(events = family.events + original)
+        } else family
+        val next = transform(old)
+        db.save(old, next, now)
+        family = db.load(now)
+        historyRevision++
+        if (old.zoneId != next.zoneId || old.boundary != next.boundary) {
+            reportDate = family.reportDate(now)
+            selected = reportDate
+            diaryDate = family.today(now)
+        }
+        if (next.children.none { it.id == filter }) filter = null
+        if (next.children.isEmpty()) tab(Page.TODAY)
+        sheet = null
+        undo = null
+        quickStart = null
+        refreshAlerts()
+        if (next.children.any { c -> c.reminders && old.children.none { it.id == c.id && it.reminders } }) {
+            try {
+                alerts.requestPermission()
+            } catch (_: Exception) {
+                warning = "Проверьте разрешение на уведомления"
+            }
         }
     }
 
