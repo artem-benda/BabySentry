@@ -78,7 +78,7 @@ internal fun CalendarDialog(
 }
 
 @Composable
-fun DateLine(m: Model, date: LocalDate, limit: LocalDate, report: Boolean = false, change: (LocalDate) -> Unit) {
+fun DateLine(m: Model, date: LocalDate, limit: LocalDate, report: Boolean = false, feeding: String? = null, change: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Action("‹", Modifier.semantics { contentDescription = "Предыдущий день" }) { change(date.shift(-1)) }
@@ -88,14 +88,17 @@ fun DateLine(m: Model, date: LocalDate, limit: LocalDate, report: Boolean = fals
     }
     if (open) {
         val f = m.family
-        val marks = remember(f, m.historyRevision, report, m.filter, limit) {
+        val marks = remember(f, m.historyRevision, report, m.filter, feeding, limit) {
             { first: LocalDate, next: LocalDate ->
                 fun start(d: LocalDate) = if (report) f.edge(d.shift(-1)) else f.edge(d, "00:00")
-                val rows = m.period(start(first), start(next)).events.filter { report || m.filter == null || it.child == m.filter }
+                val rows = m.period(start(first), start(next)).events.filter {
+                    if (feeding != null) it.child == feeding && it.isMilkFeed
+                    else report || m.filter == null || it.child == m.filter
+                }
                 (0 until first.daysUntil(next)).map { first.shift(it) }.filter { day ->
                     val a = start(day)
                     val b = start(day.shift(1))
-                    day <= limit && rows.any { it.start < b && (it.start >= a || (it.end ?: if (it.sleep) m.now else it.start) > a) }
+                    day <= limit && rows.any { it.start < b && (it.start >= a || feeding == null && (it.end ?: if (it.sleep) m.now else it.start) > a) }
                 }.toSet()
             }
         }

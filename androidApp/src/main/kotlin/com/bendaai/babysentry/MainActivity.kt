@@ -12,13 +12,15 @@ import android.provider.Settings
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.data.Database
 import kotlin.concurrent.thread
+import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
 
+private const val FEED_CHANNEL = "feeding"
 private const val CHANNEL = "bedtime"
 private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
 class MainActivity : ComponentActivity(), Alerts {
-    private var handler: ((List<String>, Boolean) -> Unit)? = null
+    private var handler: ((List<String>, AlertAction) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity(), Alerts {
             !manager.areNotificationsEnabled() -> "Уведомления запрещены системой"
             manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
                 "Канал «Укладывание» отключён"
+            manager.getNotificationChannel(FEED_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                "Канал «Кормление» отключён"
             else -> "Уведомления разрешены"
         })
     }
@@ -65,7 +69,7 @@ class MainActivity : ComponentActivity(), Alerts {
             .setContentTitle("BabySentry").setContentText("Тестовое уведомление").setAutoCancel(true).build())
     }
 
-    override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
+    override fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {
         this.handler = handler
         if (handler != null) consume(intent)
     }
@@ -78,7 +82,11 @@ class MainActivity : ComponentActivity(), Alerts {
     private fun consume(intent: Intent) {
         val ids = intent.getStringArrayListExtra("children") ?: return
         intent.removeExtra("children")
-        handler?.invoke(ids, intent.action == "snooze")
+        handler?.invoke(ids, when (intent.action) {
+            "feed" -> AlertAction.FEED
+            "snooze" -> AlertAction.SNOOZE
+            else -> AlertAction.SLEEP
+        })
     }
 
     override fun replace(reminders: List<Reminder>) = scheduleAlarms(reminders)
@@ -111,12 +119,15 @@ private fun Context.scheduleAlarms(reminders: List<Reminder>) {
     val alarms = getSystemService(AlarmManager::class.java)
     val notifications = getSystemService(NotificationManager::class.java)
     notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Укладывание",NotificationManager.IMPORTANCE_DEFAULT))
-    for (index in 0..2) {
+    notifications.createNotificationChannel(NotificationChannel(FEED_CHANNEL, "Кормление", NotificationManager.IMPORTANCE_DEFAULT))
+    // At most one sleep and one feeding reminder per child.
+    for (index in 0..5) {
         val reminder = reminders.getOrNull(index)
         val message = Intent(this, BedtimeReceiver::class.java).putExtra("index",index)
         if (reminder != null) {
             message.putStringArrayListExtra("children",ArrayList(reminder.ids))
             message.putExtra("names", reminder.names)
+            message.putExtra("feeding", reminder.feeding)
         }
         val pending = PendingIntent.getBroadcast(this,index,message,FLAGS)
         alarms.cancel(pending)
@@ -135,15 +146,17 @@ class BedtimeReceiver : BroadcastReceiver() {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), FLAGS)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
-        val notification = Notification.Builder(context,CHANNEL)
+        val feeding = intent.getBooleanExtra("feeding", false)
+        val notification = Notification.Builder(context, if (feeding) FEED_CHANNEL else CHANNEL)
             .setSmallIcon(R.drawable.ic_sleep)
-            .setContentTitle("Пора готовиться ко сну")
+            .setContentTitle(if (feeding) "Напоминание о кормлении" else "Пора готовиться ко сну")
             .setContentText(intent.getStringExtra("names"))
             .setAutoCancel(true)
-            .setContentIntent(open("sleep"))
-            .addAction(Notification.Action.Builder(null,"Уснул",open("sleep")).build())
-            .addAction(Notification.Action.Builder(null,"Через 10 минут",open("snooze")).build())
-            .build()
-        manager.notify(index,notification)
+            .setContentIntent(open(if (feeding) "feed" else "sleep"))
+        if (!feeding) {
+            notification.addAction(Notification.Action.Builder(null, "Уснул", open("sleep")).build())
+                .addAction(Notification.Action.Builder(null, "Через 10 минут", open("snooze")).build())
+        }
+        manager.notify(index, notification.build())
     }
 }

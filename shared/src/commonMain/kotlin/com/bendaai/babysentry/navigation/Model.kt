@@ -6,7 +6,7 @@ import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.LocalDate
 
 enum class Page(val title: String) {
-    TODAY("Сегодня"), DIARY("Дневник"), STATS("Статистика"), SETTINGS("Настройки"), REPORT("Записи за сутки")
+    TODAY("Сегодня"), FEED("Питание"), DIARY("Дневник"), STATS("Статистика"), SETTINGS("Настройки"), REPORT("Записи за сутки")
 }
 
 sealed interface Sheet {
@@ -16,8 +16,10 @@ sealed interface Sheet {
     data class Editor(val event: Event?, val child: String?, val kind: Kind, val date: LocalDate) : Sheet
 }
 
+enum class AlertAction { SLEEP, SNOOZE, FEED }
+
 interface Alerts {
-    fun listen(handler: ((List<String>, Boolean) -> Unit)?) {}
+    fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {}
     fun status(result: (String) -> Unit) = result("Доступны, пока открыто приложение")
     fun test() {}
     fun enable() {}
@@ -41,12 +43,21 @@ class Model(private val db: Database, private val alerts: Alerts) {
     var alertStatus by mutableStateOf("Проверяем разрешение…")
     var undo by mutableStateOf<Event?>(null)
     var diaryDate by mutableStateOf(family.today(now))
+    var feedChild by mutableStateOf<String?>(null)
+    var feedDate by mutableStateOf(family.today(now))
+    var feedDays by mutableIntStateOf(1)
     var filter by mutableStateOf<String?>(null)
     var reportDate by mutableStateOf(family.reportDate(now))
     var days by mutableIntStateOf(7)
     var selected by mutableStateOf(reportDate)
 
     fun period(from: Long, until: Long) = family.copy(events = db.period(from, until))
+    internal fun feedReport(child: Child): FeedReport {
+        val from = family.edge(feedDate.shift(1 - feedDays), "00:00")
+        val until = family.edge(feedDate.shift(1), "00:00")
+        return period(from, until).feedReport(child, feedDate, feedDays, db.lastFeed(child.id, from))
+    }
+
     fun suggestions(child: String, kind: Kind) = db.suggestions(child, kind)
     fun firstDate() = family.children.mapNotNull { db.firstStart(it.id) }.minOrNull()?.let { family.today(it) }
 
@@ -80,18 +91,43 @@ class Model(private val db: Database, private val alerts: Alerts) {
         }
     }
 
+    internal fun respond(ids: List<String>, action: AlertAction) {
+        if (action == AlertAction.FEED) {
+            ids.firstOrNull()?.let { openFeeding(it) }
+            return
+        }
+        val awake = family.children.filter { it.id in ids && it.reminders && family.active(it) == null }.map { it.id }
+        if (awake.isEmpty()) return
+        if (action == AlertAction.SNOOZE) {
+            save { it.copy(snoozed = it.snoozed + awake.associateWith { timestamp() + 600 }) }
+        } else sheet = Sheet.Sleep(awake)
+    }
+
+    fun openFeeding(id: String) {
+        if (family.children.none { it.id == id }) return
+        feedChild = id
+        feedDate = family.today(now)
+        tab(Page.FEED)
+    }
+
     fun tab(page: Page) {
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         if (page != Page.TODAY) stack.add(page)
     }
 
-    fun edit(e: Event? = null, child: String? = null, kind: Kind = Kind.DAY) {
+    fun edit(e: Event? = null, child: String? = null, kind: Kind = if (stack.last() == Page.FEED) Kind.FEED else Kind.DAY) {
         val date = when (stack.last()) {
+            Page.FEED -> feedDate
             Page.DIARY -> diaryDate
             Page.REPORT -> minOf(selected, family.today(now))
             else -> family.today(now)
         }
-        sheet = Sheet.Editor(e, child ?: if (stack.last() == Page.DIARY) filter else null, kind, date)
+        val selectedChild = when (stack.last()) {
+            Page.DIARY -> filter
+            Page.FEED -> feedChild ?: family.children.firstOrNull()?.id
+            else -> null
+        }
+        sheet = Sheet.Editor(e, child ?: selectedChild, kind, date)
     }
 
     private var scheduled: List<Reminder>? = null
@@ -143,14 +179,19 @@ class Model(private val db: Database, private val alerts: Alerts) {
             reportDate = family.reportDate(now)
             selected = reportDate
             diaryDate = family.today(now)
+            feedDate = family.today(now)
         }
+        if (next.children.none { it.id == feedChild }) feedChild = null
         if (next.children.none { it.id == filter }) filter = null
         if (next.children.isEmpty()) tab(Page.TODAY)
         sheet = null
         undo = null
         quickStart = null
         refreshAlerts()
-        if (next.children.any { c -> c.reminders && old.children.none { it.id == c.id && it.reminders } }) {
+        if (next.children.any { c ->
+                val prior = old.children.find { it.id == c.id }
+                (c.reminders && prior?.reminders != true) || (c.feedInterval != null && prior?.feedInterval == null)
+            }) {
             try {
                 alerts.requestPermission()
             } catch (_: Exception) {

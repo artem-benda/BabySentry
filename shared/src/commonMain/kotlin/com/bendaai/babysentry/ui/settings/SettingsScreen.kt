@@ -70,7 +70,8 @@ fun SettingsScreen(m: Model) {
         Panel {
             Text("${child.symbol} ${child.name}", color = child.tint())
             Hint("${child.birth} · ${child.diet.label}" + if (child.solid) " · Прикорм" else "")
-            Hint(if (child.reminders) "Напоминания включены" else "Без напоминаний")
+            Hint(if (child.reminders) "Напоминания о сне включены" else "Напоминания о сне выключены")
+            child.feedInterval?.let { Hint("Напоминание о кормлении · через ${duration(it * 60L)}") }
             Action("Профиль, питание и режим") { m.sheet = Sheet.Profile(child) }
             TextButton({ deleting = child.id }) { Text("Удалить профиль", color = colors.error) }
         }

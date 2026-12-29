@@ -135,13 +135,21 @@ internal fun Family.predict(child: Child, now: Long): Prediction? {
 internal fun Family.forecast(child: Child): SleepWindow? =
     predict(child, active(child)?.start ?: last(child) ?: timestamp())?.window
 
-fun Family.schedule(now: Long): List<Reminder> = children.mapNotNull { child ->
+fun Family.schedule(now: Long): List<Reminder> {
+    val feeding = children.mapNotNull { c ->
+        val at = nextFeedReminder(c) ?: return@mapNotNull null
+        if (at > now) Reminder(at, listOf(c.id), c.name, feeding = true) else null
+    }
+    return (sleepReminders(now) + feeding).sortedBy { it.at }
+}
+
+private fun Family.sleepReminders(now: Long): List<Reminder> = children.mapNotNull { child ->
     if (!child.reminders) return@mapNotNull null
     val at = predict(child, now)?.prepareAt ?: return@mapNotNull null
     if (at > now) at to child else null
 }.groupBy({ it.first / 60 }, { it }).map { (_, group) ->
     Reminder(group.minOf { it.first }, group.map { it.second.id }, group.joinToString { it.second.name })
-}.sortedBy { it.at }
+}
 
 internal data class Banner(val title: String, val detail: String)
 

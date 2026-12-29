@@ -39,6 +39,8 @@ data class Child(
     val awake: Int = 0, val prepare: Int = 0,
     val adaptive: Boolean = true, val compact: Boolean = false,
     val favorites: List<Favorite> = emptyList(),
+    val nursing: NursingTimer? = null,
+    val feedInterval: Int? = null,
 ) {
     fun foods(): List<Food> {
         val base = when (diet) {
@@ -70,7 +72,7 @@ data class Favorite(
 )
 
 fun Event.favorite() = Favorite(kind, title, food, amount, unit, side,
-    if (food == Food.BREAST && end != null) ((end - start) / 60).toInt() else null)
+    if (food == Food.BREAST && end != null) (length(end) / 60).toInt().coerceAtLeast(1) else null)
 
 @Serializable
 data class Pause(val start: Long, val end: Long? = null)
@@ -81,6 +83,7 @@ data class Event(
     val end: Long? = null, val pauses: List<Pause> = emptyList(),
     val note: String = "", val title: String = "", val food: Food? = null,
     val amount: Double? = null, val unit: String = "мл", val side: String = "",
+    val nursing: NursingTime? = null,
 ) {
     val sleep get() = kind == Kind.DAY || kind == Kind.NIGHT
     val label get() = food?.label ?: title.ifBlank { kind.label }
@@ -93,7 +96,7 @@ data class Event(
         }
         add(cursor to (end ?: now))
     }
-    fun length(now: Long) = segments(now).sumOf { it.second - it.first }
+    fun length(now: Long) = nursing?.total ?: segments(now).sumOf { it.second - it.first }
 }
 
 @Serializable
@@ -132,6 +135,11 @@ data class Family(
             require(c.name.isNotBlank()) { "Ребёнок ${c.slot + 1} — введите имя" }
             require(parseDate(c.birth, "${c.name} • Дата рождения") <= today(now)) {
                 "${c.name} • Дата рождения не может быть в будущем"
+            }
+            require(c.feedInterval == null || c.feedInterval > 0) { "Интервал кормлений должен быть больше нуля" }
+            c.nursing?.let { timer ->
+                require(today(timer.start).toString() >= c.birth && timer.start <= now &&
+                    (timer.since == null || timer.since in timer.start..now)) { "Проверьте время начала кормления" }
             }
             if (c.reminders || c.bedtime.isNotBlank() || c.rise.isNotBlank()) {
                 val bedtime = parseTime(c.bedtime, "${c.name} • Отбой")
@@ -179,6 +187,10 @@ data class Family(
                 } else if (e.kind == Kind.FEED) {
                     require(e.food != null) { "Выберите вид питания" }
                     require(e.food != Food.BREAST || e.end != null) { "Укажите длительность кормления" }
+                    e.nursing?.let { t ->
+                        require(e.food == Food.BREAST && e.end != null && t.left >= 0 && t.right >= 0 &&
+                            t.total in 1..(e.end - e.start)) { "Проверьте длительность кормления" }
+                    }
                     require(e.amount == null || (e.amount.isFinite() && e.amount >= 0)) { "Количество должно быть числом не меньше 0" }
                 }
                 if (e.kind == Kind.ACTIVITY || e.food in listOf(Food.MEAL, Food.PUREE, Food.DRINK)) {

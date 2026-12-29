@@ -83,4 +83,4 @@ fun Family.debt(c: Child, date: LocalDate, now: Long): List<Long> {
     return (0..2).mapNotNull { report(c, last.shift(-it), now).debt }
 }
 
-data class Reminder(val at: Long, val ids: List<String>, val names: String)
+data class Reminder(val at: Long, val ids: List<String>, val names: String, val feeding: Boolean = false)

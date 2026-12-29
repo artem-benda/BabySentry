@@ -109,6 +109,11 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
         Column(Modifier.weight(1f)) {
             Text(e.label + if (e.food != null && e.title.isNotBlank()) " · " + e.title else "")
             Text("${child.symbol} ${child.name}", color = child.tint(), fontSize = 14.sp)
+            if (e.food == Food.BREAST) {
+                val time = e.nursing
+                if (time != null) Hint("Левая ${time.left.timerText()} · Правая ${time.right.timerText()} · последняя ${time.last.label.lowercase()}")
+                else if (e.side.isNotBlank()) Hint(e.side)
+            }
             if (e.kind == Kind.NIGHT && e.pauses.isNotEmpty()) {
                 val awake = e.pauses.sumOf { (it.end ?: now) - it.start }
                 Hint("Пробуждений · ${e.pauses.size} · ${duration(awake)}")
@@ -117,9 +122,17 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
         }
         Hint(when {
             e.sleep && e.end == null -> if (e.paused) "Пауза" else "Спит"
+            e.nursing != null -> e.nursing.total.timerText()
             e.end != null -> duration(e.length(now))
             e.amount != null -> "${e.amount.toString().removeSuffix(".0")} ${e.unit}"
             else -> "›"
         })
     }
+}
+
+internal fun Long.timerText(): String {
+    val hours = this / 3600
+    val minutes = (this / 60 % 60).toString().padStart(2, '0')
+    val seconds = (this % 60).toString().padStart(2, '0')
+    return if (hours > 0) "$hours:$minutes:$seconds" else "$minutes:$seconds"
 }

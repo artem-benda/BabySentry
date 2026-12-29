@@ -100,6 +100,15 @@ class Database(path: String) {
         it.bindText(2, kind.name)
     }.map { it.favorite() }.distinct()
 
+    internal fun lastFeed(child: String, before: Long, breastOnly: Boolean = false): Event? {
+        val types = if (breastOnly) "('BREAST')" else "('BREAST','MILK','FORMULA')"
+        return rows("""child=? AND kind='FEED' AND start<? AND json_extract(payload,'$.food') IN $types
+            ORDER BY start DESC, rowid DESC LIMIT 1""") {
+            it.bindText(1, child)
+            it.bindLong(2, before)
+        }.firstOrNull()
+    }
+
     fun firstStart(child: String) = query("SELECT MIN(start) FROM events WHERE deleted=0 AND child=?") {
         it.bindText(1, child)
         if (it.step() && !it.isNull(0)) it.getLong(0) else null
@@ -115,6 +124,8 @@ class Database(path: String) {
             addAll(period(now - 15 * 86400, now + 1))
             addAll(rows("1 ORDER BY start DESC LIMIT 5"))
             for (child in family.children) {
+                lastFeed(child.id, now + 1)?.let { add(it) }
+                lastFeed(child.id, now + 1, breastOnly = true)?.let { add(it) }
                 addAll(rows("child=? AND kind IN ('DAY','NIGHT') ORDER BY start DESC LIMIT 1") {
                     it.bindText(1, child.id)
                 })

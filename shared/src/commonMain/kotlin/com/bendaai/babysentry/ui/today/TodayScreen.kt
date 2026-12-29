@@ -179,6 +179,12 @@ private fun KidCard(m: Model, child: Child, prediction: Prediction?, modifier: M
             Action("Еда", label("Питание").weight(1f)) { m.edit(child = child.id, kind = Kind.FEED) }
             Action("Занятие", label("Занятие").weight(1f)) { m.edit(child = child.id, kind = Kind.ACTIVITY) }
         }
+        child.nursing?.let { timer ->
+            val status = if (timer.since == null) "Пауза" else timer.side.label
+            Action("$status · ${timer.reading(m.now).total.timerText()} ›", label("Таймер кормления")) {
+                m.openFeeding(child.id)
+            }
+        }
         Reveal(!child.compact, spacing = if (compact) 6.dp else 10.dp) {
             HorizontalDivider()
             Hint("${child.age(f.today(m.now))} мес.")

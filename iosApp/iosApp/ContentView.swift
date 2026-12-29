@@ -51,15 +51,15 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
         center.removeAllDeliveredNotifications()
         for reminder in reminders {
             let content = UNMutableNotificationContent()
-            content.title = "Пора готовиться ко сну"
+            content.title = reminder.feeding ? "Напоминание о кормлении" : "Пора готовиться ко сну"
             content.body = reminder.names
             content.sound = .default
-            content.categoryIdentifier = "bedtime"
+            content.categoryIdentifier = reminder.feeding ? "feeding" : "bedtime"
             content.userInfo = ["ids": reminder.ids]
             let delay = TimeInterval(reminder.at) - Date().timeIntervalSince1970
             guard delay > 0 else { continue }
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
-            center.add(UNNotificationRequest(identifier: String(reminder.at), content: content, trigger: trigger))
+            center.add(UNNotificationRequest(identifier: content.categoryIdentifier + "-" + reminder.ids.joined(separator: "-"), content: content, trigger: trigger))
         }
     }
 
@@ -70,9 +70,10 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completion: @escaping () -> Void) {
+        let feeding = response.notification.request.content.categoryIdentifier == "feeding"
         let ids = response.notification.request.content.userInfo["ids"] as? [String] ?? []
         DispatchQueue.main.async {
-            self.bridge.respond(ids: ids, snooze: response.actionIdentifier == "snooze")
+            self.bridge.respond(ids: ids, snooze: response.actionIdentifier == "snooze", feeding: feeding)
             completion()
         }
     }

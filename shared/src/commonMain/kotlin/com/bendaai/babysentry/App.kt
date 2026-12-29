@@ -23,6 +23,7 @@ import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import com.bendaai.babysentry.ui.profiles.*
 import com.bendaai.babysentry.ui.today.*
+import com.bendaai.babysentry.ui.feeding.FeedingScreen
 import com.bendaai.babysentry.ui.sleepentry.*
 import com.bendaai.babysentry.ui.diary.*
 import com.bendaai.babysentry.ui.eventeditor.*
@@ -39,14 +40,7 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
     DisposableEffect(db) { onDispose { db.close() } }
     val m = remember { Model(db, alerts) }
     DisposableEffect(alerts) {
-        alerts.listen { ids, snooze ->
-            val f = m.family
-            val awake = f.children.filter { it.id in ids && it.reminders && f.active(it) == null }.map { it.id }
-            if (awake.isNotEmpty()) {
-                if (snooze) m.save { it.copy(snoozed = it.snoozed + awake.associateWith { timestamp() + 600 }) }
-                else m.sheet = Sheet.Sleep(awake)
-            }
-        }
+        alerts.listen(m::respond)
         onDispose { alerts.listen(null) }
     }
     LaunchedEffect(m) {
@@ -56,6 +50,7 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
             val t = timestamp()
             if (m.now != t) {
                 val f = m.family
+                if (m.feedDate == f.today(m.now)) m.feedDate = f.today(t)
                 if (m.diaryDate == f.today(m.now)) m.diaryDate = f.today(t)
                 if (m.reportDate == f.reportDate(m.now)) {
                     if (m.selected == m.reportDate) m.selected = f.reportDate(t)
@@ -117,6 +112,7 @@ private fun FamilyContent(m: Model) {
                             Column(Modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState()).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 when (page) {
+                                    Page.FEED -> FeedingScreen(m, wide)
                                     Page.TODAY -> TodayScreen(m, wide)
                                     Page.DIARY, Page.REPORT -> DiaryScreen(m, page == Page.REPORT)
                                     Page.STATS -> SleepStatsScreen(m)
@@ -160,7 +156,7 @@ private fun FamilyContent(m: Model) {
 @Composable
 private fun Tabs(m: Model, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
-        Page.entries.take(4).forEach { page ->
+        Page.entries.filter { it != Page.REPORT }.forEach { page ->
             val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT
             val motion = LocalMotion.current
             val focus = animateFloatAsState(if (selected) 1f else 0f, if (motion) tween(230) else snap(), label = "Вкладка")
@@ -173,7 +169,13 @@ private fun Tabs(m: Model, modifier: Modifier = Modifier) {
                             alpha = focus.value
                             scaleX = 0.4f + 0.6f * focus.value
                         }.background(colors.primary.copy(alpha = 0.16f), CircleShape))
-                        Text(listOf("☾", "▤", "▥", "⚙")[page.ordinal], Modifier.graphicsLayer {
+                        Text(when (page) {
+                            Page.TODAY -> "☾"
+                            Page.FEED -> "♨"
+                            Page.DIARY -> "▤"
+                            Page.STATS, Page.REPORT -> "▥"
+                            Page.SETTINGS -> "⚙"
+                        }, Modifier.graphicsLayer {
                             scaleX = 1f + 0.12f * focus.value
                             scaleY = scaleX
                         }.clearAndSetSemantics {}, color = tint)

@@ -28,7 +28,9 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     var amount by remember { mutableStateOf(old?.amount?.toString().orEmpty()) }
     var unit by remember { mutableStateOf(old?.unit ?: "мл") }
     var side by remember { mutableStateOf(old?.side.orEmpty()) }
-    var minutes by remember { mutableStateOf(if (old?.food == Food.BREAST) (old.length(m.now)/60).toString() else "") }
+    var replaceTimer by remember { mutableStateOf(false) }
+    val timing = old?.nursing?.takeIf { !replaceTimer && kind == Kind.FEED && food == Food.BREAST }
+    var minutes by remember { mutableStateOf(if (old?.food == Food.BREAST) (old.length(m.now)/60).coerceAtLeast(1).toString() else "") }
     val pauses = remember {
         old?.pauses.orEmpty().map { it.start.stamp(z) to it.end?.stamp(z).orEmpty() }.toMutableStateList()
     }
@@ -56,6 +58,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
         val pinned = c.favorites.filter { it.kind == kind }
         val recent = remember(c, kind, m.historyRevision) { m.suggestions(c.id, kind).filterNot { it in pinned }.take(5) }
         fun apply(item: Favorite) {
+            replaceTimer = true
             food = item.food
             title = item.title
             amount = item.amount?.toString().orEmpty()
@@ -108,7 +111,15 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                 Hint(c.diet.label)
                 Choices(options.map { it.label }, options.indexOfFirst { it == food }) { food = options[it] }
                 if (!all) TextButton({ all = true }) { Text("Все варианты") }
-                if (food == Food.BREAST) {
+                if (timing != null) {
+                    Text("Таймер · ${timing.total.timerText()}")
+                    Hint("Левая ${timing.left.timerText()} · Правая ${timing.right.timerText()} · последняя ${timing.last.label.lowercase()}")
+                    TextButton({ replaceTimer = true }) { Text("Заменить показания ручным вводом") }
+                } else if (food == Food.BREAST) {
+                    if (old?.nursing != null) {
+                        Hint("Ручная запись заменит показания таймера и разбивку по сторонам.")
+                        TextButton({ replaceTimer = false }) { Text("Вернуть показания таймера") }
+                    }
                     Field("Длительность, мин", minutes, keyboard = KeyboardType.Number,
                         error = when {
                             (minutes.toIntOrNull() ?: 0) <= 0 -> "Введите число больше 0"
@@ -138,6 +149,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             val a = start.parse(z, "Начало", old?.start)
             val item = food.takeIf { kind == Kind.FEED }
             val finish = when {
+                timing != null -> a + (old.end!! - old.start)
                 item == Food.BREAST -> a + parseMinutes(minutes, "Длительность кормления") * 60L
                 kind == Kind.FEED || end.isBlank() -> null
                 else -> end.parse(z, "Конец", old?.end)
@@ -145,7 +157,8 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             val e = Event(id = old?.id ?: uid(), child = c.id, kind = kind, start = a, end = finish,
                 title = if (kind == Kind.ACTIVITY || item in listOf(Food.MEAL,Food.DRINK,Food.PUREE)) title else "",
                 note = note, food = item,
-                side = if (item == Food.BREAST) side else "",
+                nursing = timing,
+                side = timing?.sides ?: if (item == Food.BREAST) side else "",
                 amount = if (item != null && item != Food.BREAST && amount.isNotBlank())
                     requireNotNull(amount.trim().replace(',', '.').toDoubleOrNull()) {
                         "Количество — введите число"

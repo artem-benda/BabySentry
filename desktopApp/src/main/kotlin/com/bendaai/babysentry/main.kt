@@ -7,6 +7,7 @@ import org.jetbrains.skia.Image
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.bendaai.babysentry.domain.sleep.*
+import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
 import java.io.File
 import java.util.Timer
@@ -17,8 +18,8 @@ import kotlin.concurrent.schedule
 private class DesktopAlerts : Alerts {
     private val timer = Timer(true)
     private var jobs = listOf<java.util.TimerTask>()
-    private var action: ((List<String>, Boolean) -> Unit)? = null
-    override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
+    private var action: ((List<String>, AlertAction) -> Unit)? = null
+    override fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {
         action = handler
     }
 
@@ -35,10 +36,17 @@ private class DesktopAlerts : Alerts {
         jobs = reminders.map { reminder ->
             timer.schedule(((reminder.at - timestamp()) * 1000).coerceAtLeast(0)) {
                 SwingUtilities.invokeLater {
+                    if (reminder.feeding) {
+                        val open = JOptionPane.showOptionDialog(null, "Напоминание о кормлении • ${reminder.names}",
+                            "BabySentry", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null,
+                            arrayOf("Открыть питание", "Закрыть"), null)
+                        if (open == 0) action?.invoke(reminder.ids, AlertAction.FEED)
+                        return@invokeLater
+                    }
                     val result = JOptionPane.showOptionDialog(null, "Пора готовиться ко сну • ${reminder.names}",
                         "BabySentry", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null,
                         arrayOf("Уснул", "Через 10 минут", "Закрыть"), null)
-                    if (result in 0..1) action?.invoke(reminder.ids, result == 1)
+                    if (result in 0..1) action?.invoke(reminder.ids, if (result == 1) AlertAction.SNOOZE else AlertAction.SLEEP)
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.bendaai.babysentry
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.ComposeUIViewController
 import com.bendaai.babysentry.domain.sleep.Reminder
+import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
 
 class IosAlerts(
@@ -11,8 +12,8 @@ class IosAlerts(
     private val sendTest: () -> Unit,
     private val update: (List<Reminder>) -> Unit,
 ) : Alerts {
-    private var handler: ((List<String>, Boolean) -> Unit)? = null
-    private var pending: Pair<List<String>,Boolean>? = null
+    private var handler: ((List<String>, AlertAction) -> Unit)? = null
+    private var pending: Pair<List<String>, AlertAction>? = null
 
     private var onStatus: ((String) -> Unit)? = null
 
@@ -30,7 +31,7 @@ class IosAlerts(
     override fun requestPermission() = ask(false)
     override fun enable() = ask(true)
     override fun replace(reminders: List<Reminder>) = update(reminders)
-    override fun listen(handler: ((List<String>, Boolean) -> Unit)?) {
+    override fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {
         this.handler = handler
         if (handler != null) {
             pending?.let { handler(it.first, it.second) }
@@ -38,8 +39,13 @@ class IosAlerts(
         }
     }
 
-    fun respond(ids: List<String>, snooze: Boolean) {
-        handler?.invoke(ids, snooze) ?: run { pending = ids to snooze }
+    fun respond(ids: List<String>, snooze: Boolean, feeding: Boolean) {
+        val action = when {
+            feeding -> AlertAction.FEED
+            snooze -> AlertAction.SNOOZE
+            else -> AlertAction.SLEEP
+        }
+        handler?.invoke(ids, action) ?: run { pending = ids to action }
     }
 }
 
