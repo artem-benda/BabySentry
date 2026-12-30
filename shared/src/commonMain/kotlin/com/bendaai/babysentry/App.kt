@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,76 +69,141 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
 }
 
 @Composable
-private fun FamilyContent(m: Model) {
+internal fun FamilyContent(m: Model) {
     val motion = LocalMotion.current
     MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(
+                Modifier.safeDrawingPadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
                 val wide = maxWidth > 860.dp * LocalDensity.current.fontScale
                 if (m.family.children.isEmpty()) {
-                    Column(Modifier.widthIn(max = 540.dp).appear().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    Column(
+                        Modifier.widthIn(max = 540.dp).appear()
+                            .verticalScroll(rememberScrollState()).padding(20.dp)
+                    ) {
                         ProfilesScreen(m, null)
                     }
-                } else Column(Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
-                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(painterResource(Res.drawable.babysentry), null, Modifier.size(32.dp))
-                            Heading("BabySentry")
-                        }
-                        if (wide) Tabs(m)
-                        if (wide) Action("＋ Добавить", primary = true) { m.addEntry() }
-                    }
-                    m.warning?.let { ChangingText(it) { message -> Hint(message) } }
-                    m.quickStart?.let { event ->
-                        val name = m.family.children.first { it.id == event.child }.name
-                        TextButton({ m.undoStart() },
-                            Modifier.appear(event.id, distance = (-8).dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                            Text("$name · ${event.kind.label} с ${event.start.hm(m.family.zone)} · Отменить")
+                } else Row(Modifier.widthIn(max = 1320.dp).fillMaxSize()) {
+                    if (wide) {
+                        Column(
+                            Modifier.width(136.dp).verticalScroll(rememberScrollState())
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Image(
+                                painterResource(Res.drawable.babysentry),
+                                "BabySentry",
+                                Modifier.size(44.dp)
+                            )
+                            Tabs(m, vertical = true)
                         }
                     }
-                    m.undo?.let { event ->
-                        TextButton({ m.undoRemove() }, Modifier.appear(event.id, distance = (-8).dp)) { Text("Запись удалена • Отменить") }
-                    }
-                    NavDisplay(backStack = m.stack, modifier = Modifier.weight(1f),
-                        transitionSpec = {
-                            val from = initialState.entries.lastOrNull()?.contentKey
-                            val to = targetState.entries.lastOrNull()?.contentKey
-                            val forward = Page.entries.indexOfFirst { it.name == to } > Page.entries.indexOfFirst { it.name == from }
-                            pageTransition(motion, if (forward) 1 else -1)
-                        },
-                        popTransitionSpec = { pageTransition(motion, -1) },
-                        onBack = { if (m.stack.size > 1) m.stack.removeAt(m.stack.lastIndex) },
-                        entryProvider = { page -> NavEntry(page, contentKey = page.name) {
-                            Column(Modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState()).padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                when (page) {
-                                    Page.FEED -> FeedingScreen(m, wide)
-                                    Page.TODAY -> TodayScreen(m, wide)
-                                    Page.DIARY, Page.REPORT -> DiaryScreen(m, page == Page.REPORT)
-                                    Page.STATS -> SleepStatsScreen(m)
-                                    Page.SETTINGS -> SettingsScreen(m)
-                                    Page.MORE -> MoreScreen(m)
-                                    Page.PLAN -> PlanScreen(m)
-                                    Page.SOLIDS, Page.GROWTH, Page.DIAPERS -> JournalScreen(m, page)
-                                    Page.EXPORT -> ExportScreen(m)
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        m.warning?.let { ChangingText(it) { message -> Hint(message) } }
+                        NavDisplay(
+                            backStack = m.stack, modifier = Modifier.weight(1f),
+                            transitionSpec = {
+                                val from = initialState.entries.lastOrNull()?.contentKey
+                                val to = targetState.entries.lastOrNull()?.contentKey
+                                val forward =
+                                    Page.entries.indexOfFirst { it.name == to } > Page.entries.indexOfFirst { it.name == from }
+                                pageTransition(motion, if (forward) 1 else -1)
+                            },
+                            popTransitionSpec = { pageTransition(motion, -1) },
+                            onBack = { if (m.stack.size > 1) m.stack.removeAt(m.stack.lastIndex) },
+                            entryProvider = { page ->
+                                NavEntry(page, contentKey = page.name) {
+                                    Column(
+                                        Modifier.fillMaxSize().background(colors.background)
+                                            .verticalScroll(rememberScrollState()).padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        when (page) {
+                                            Page.FEED -> FeedingScreen(m, wide)
+                                            Page.TODAY -> TodayScreen(m, wide)
+                                            Page.DIARY, Page.REPORT -> DiaryScreen(
+                                                m,
+                                                page == Page.REPORT
+                                            )
+
+                                            Page.STATS -> SleepStatsScreen(m)
+                                            Page.SETTINGS -> SettingsScreen(m)
+                                            Page.MORE -> MoreScreen(m)
+                                            Page.PLAN -> PlanScreen(m)
+                                            Page.SOLIDS, Page.GROWTH, Page.DIAPERS -> JournalScreen(
+                                                m,
+                                                page
+                                            )
+
+                                            Page.EXPORT -> ExportScreen(m)
+                                        }
+                                    }
+                                }
+                            })
+                        m.lastChange?.let { change ->
+                            Surface(
+                                Modifier.fillMaxWidth().appear(change)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                color = colors.surfaceVariant,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                            ) {
+                                FlowRow(
+                                    Modifier.padding(horizontal = 12.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        change.message(m.family),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Row {
+                                        change.after.singleOrNull()?.let { event ->
+                                            TextButton({ m.edit(event) }) { Text("Изменить") }
+                                        }
+                                        TextButton(m::undoLast) { Text("Отменить") }
+                                        IconButton(
+                                            m::dismissChange,
+                                            Modifier.semantics {
+                                                contentDescription = "Скрыть сообщение"
+                                            }) {
+                                            Text("×")
+                                        }
+                                    }
                                 }
                             }
-                        } })
-                    if (!wide) {
-                        Action("＋ Добавить запись", Modifier.fillMaxWidth().padding(horizontal = 12.dp), primary = true) { m.addEntry() }
-                        Tabs(m, Modifier.fillMaxWidth())
+                        }
+                        m.addLabel?.let { label ->
+                            Action(
+                                "＋ $label",
+                                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 540.dp)
+                                    .fillMaxWidth().padding(horizontal = 12.dp),
+                                primary = true
+                            ) { m.addEntry() }
+                        }
+                        if (!wide) Tabs(m)
                     }
                 }
             }
         }
         m.sheet?.let { sheet ->
             var dismiss by remember(sheet) { mutableStateOf(false) }
-            Dialog({ dismiss = true }, DialogProperties(usePlatformDefaultWidth = false)) {
-                Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
-                    Panel(Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp).verticalScroll(rememberScrollState())) {
-                        TextButton({ dismiss = true }, Modifier.align(Alignment.End)) { Text("Закрыть ×") }
+            fun close() {
+                if (sheet is Sheet.Quick) m.sheet = null else dismiss = true
+            }
+            Dialog({ close() }, DialogProperties(usePlatformDefaultWidth = false)) {
+                Box(
+                    Modifier.fillMaxSize().safeDrawingPadding(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Panel(
+                        Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        TextButton({ close() }, Modifier.align(Alignment.End)) { Text("Закрыть ×") }
                         when (sheet) {
+                            is Sheet.Quick -> QuickSheet(m, sheet)
                             is Sheet.Profile -> ProfilesScreen(m, sheet.child)
                             is Sheet.SleepChange -> SleepActionScreen(m, sheet)
                             is Sheet.Sleep -> SleepEntryScreen(m, sheet)
@@ -148,49 +212,67 @@ private fun FamilyContent(m: Model) {
                     }
                 }
             }
-            if (dismiss) AlertDialog({ dismiss = false }, title = { Text("Выйти без сохранения?") },
+            if (dismiss) AlertDialog(
+                { dismiss = false }, title = { Text("Выйти без сохранения?") },
                 confirmButton = { TextButton({ m.sheet = null }) { Text("Выйти") } },
                 dismissButton = { TextButton({ dismiss = false }) { Text("Продолжить ввод") } })
         }
         m.error?.let { message ->
-            AlertDialog({ m.error = null }, title = { Text("Проверьте запись") }, text = { Text(message) },
+            AlertDialog(
+                { m.error = null },
+                title = { Text("Проверьте запись") },
+                text = { Text(message) },
                 confirmButton = { TextButton({ m.error = null }) { Text("Исправить") } })
         }
     }
 }
 
 @Composable
-private fun Tabs(m: Model, modifier: Modifier = Modifier) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
-        val tabs = listOf(Page.TODAY, Page.FEED, Page.DIARY, Page.STATS, Page.MORE)
-        tabs.forEach { page ->
-            val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT ||
-                page == Page.MORE && m.stack.last() !in tabs && m.stack.last() != Page.REPORT
-            val motion = LocalMotion.current
-            val focus = animateFloatAsState(if (selected) 1f else 0f, if (motion) tween(230) else snap(), label = "Вкладка")
-            val tint by animateColorAsState(if (selected) colors.primary else colors.onSurfaceVariant,
-                if (motion) tween(180) else snap(), label = "Цвет вкладки")
-            TextButton({ m.tab(page) }, Modifier.semantics { this.selected = selected; role = Role.Tab }, contentPadding = PaddingValues(4.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(44.dp, 24.dp).graphicsLayer {
-                            alpha = focus.value
-                            scaleX = 0.4f + 0.6f * focus.value
-                        }.background(colors.primary.copy(alpha = 0.16f), CircleShape))
-                        Text(when (page) {
-                            Page.TODAY -> "☾"
-                            Page.FEED -> "♨"
-                            Page.DIARY -> "▤"
-                            Page.STATS, Page.REPORT -> "▥"
-                            else -> "•••"
-                        }, Modifier.graphicsLayer {
-                            scaleX = 1f + 0.12f * focus.value
-                            scaleY = scaleX
-                        }.clearAndSetSemantics {}, color = tint)
-                    }
-                    Text(page.title, color = tint, style = MaterialTheme.typography.labelMedium)
+private fun Tabs(m: Model, vertical: Boolean = false) {
+    val tabs = listOf(Page.TODAY, Page.FEED, Page.DIARY, Page.STATS, Page.MORE)
+    val icons = listOf(Symbol.HOME, Symbol.BOTTLE, Symbol.BOOK, Symbol.CHART, Symbol.MORE)
+
+    @Composable
+    fun tab(index: Int, modifier: Modifier) {
+        val page = tabs[index]
+        val active = m.stack.last()
+        val selected = page == active || page == Page.STATS && active == Page.REPORT ||
+                page == Page.MORE && active !in tabs && active != Page.REPORT
+        val tint by animateColorAsState(
+            if (selected) colors.primary else colors.onSurfaceVariant,
+            if (LocalMotion.current) tween(180) else snap(), label = "Цвет вкладки"
+        )
+        Column(modifier.clickable(role = Role.Tab) { m.tab(page) }
+            .semantics { this.selected = selected }
+            .heightIn(min = 60.dp).padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(46.dp, 28.dp).background(
+                    tint.copy(alpha = if (selected) 0.19f else 0f), CircleShape
+                ), contentAlignment = Alignment.Center
+            ) {
+                CompositionLocalProvider(LocalContentColor provides tint) {
+                    SymbolIcon(icons[index], Modifier.size(22.dp))
                 }
             }
+            val short = !vertical && LocalDensity.current.fontScale > 1.15f
+            val label = if (short) when (page) {
+                Page.TODAY -> "Дом"
+                Page.FEED -> "Еда"
+                Page.DIARY -> "Лента"
+                Page.STATS -> "Итоги"
+                else -> page.title
+            } else page.title
+            Text(
+                label, Modifier.clearAndSetSemantics { contentDescription = page.title },
+                color = tint, style = MaterialTheme.typography.labelMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
+    }
+    if (vertical) {
+        tabs.indices.forEach { tab(it, Modifier.fillMaxWidth()) }
+    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        tabs.indices.forEach { tab(it, Modifier.weight(1f).fillMaxHeight()) }
     }
 }

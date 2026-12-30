@@ -37,7 +37,7 @@ data class Child(
     val compare: Boolean = true, val reminders: Boolean = false,
     val bedtime: String = "", val rise: String = "",
     val awake: Int = 0, val prepare: Int = 0,
-    val adaptive: Boolean = true, val compact: Boolean = false,
+    val adaptive: Boolean = true, val compact: Boolean = true,
     val favorites: List<Favorite> = emptyList(),
     val nursing: NursingTimer? = null,
     val feedInterval: Int? = null,
@@ -109,6 +109,12 @@ data class Event(
 }
 
 @Serializable
+enum class Shortcut(val label: String) {
+    FEED("Питание"), DIAPER("Подгузник"), TIMER("Таймер кормления"),
+    ACTIVITY("Занятие"), GROWTH("Измерения"), MILESTONE("Достижение")
+}
+
+@Serializable
 data class Family(
     val zoneId: String = TimeZone.currentSystemDefault().id,
     val light: Boolean = false, val id: String = uid(),
@@ -120,6 +126,7 @@ data class Family(
     val roundTimes: Boolean = true,
     val animations: Boolean = true,
     val widgets: Boolean = false,
+    val shortcuts: List<Shortcut> = listOf(Shortcut.FEED, Shortcut.DIAPER, Shortcut.TIMER),
 ) {
     val zone get() = TimeZone.of(zoneId)
     fun active(c: Child) = events.find { it.child == c.id && it.sleep && it.end == null }

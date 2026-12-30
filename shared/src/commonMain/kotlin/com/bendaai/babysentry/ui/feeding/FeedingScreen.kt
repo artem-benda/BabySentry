@@ -66,23 +66,42 @@ private fun FeedControls(m: Model, child: Child) {
                 Hint(listOfNotNull(stamp, latest.label, latest.amount?.let { "${it.shortNumber()} мл" }).joinToString(" · "))
             }
         }
-        HorizontalDivider()
-        Text("Грудное кормление", fontWeight = FontWeight.SemiBold)
-        if (breast != null) {
-            Hint(when (val last = breast.lastSide) {
-                null -> "Последняя сторона не указана"
-                "Обе" -> "В прошлый раз обе стороны, порядок неизвестен"
-                else -> "В прошлый раз закончили · $last"
-            })
-        }
-        NursingControls(m, child)
     }
-    BottleControls(m, child)
+    var expanded by remember(child.diet) { mutableStateOf(false) }
+    val showBoth = child.diet in listOf(Diet.UNSPECIFIED, Diet.MIXED)
+    val showBreast = timer != null || child.diet == Diet.BREAST || showBoth
+    val showBottle = child.diet == Diet.FORMULA || showBoth
+    if (child.diet == Diet.TABLE) {
+        Action("Добавить блюдо", Modifier.fillMaxWidth(), primary = true) {
+            m.edit(child = child.id, kind = Kind.FEED, food = Food.MEAL)
+        }
+    }
+    if (showBreast || expanded) {
+        Panel {
+            Text("Грудное кормление", fontWeight = FontWeight.SemiBold)
+            if (breast != null) {
+                Hint(
+                    when (val last = breast.lastSide) {
+                        null -> "Последняя сторона не указана"
+                        "Обе" -> "В прошлый раз обе стороны, порядок неизвестен"
+                        else -> "В прошлый раз закончили · $last"
+                    }
+                )
+            }
+            NursingControls(m, child)
+        }
+    }
+    if (showBottle || expanded) BottleControls(m, child)
+    if (!showBreast || !showBottle) {
+        TextButton({ expanded = !expanded }) {
+            Text(if (expanded) "Скрыть другие варианты" else "Другие варианты кормления ▾")
+        }
+    }
     FeedingReminder(m, child)
 }
 
 @Composable
-private fun NursingControls(m: Model, child: Child) {
+internal fun NursingControls(m: Model, child: Child) {
     val timer = child.nursing
     val reading = timer?.reading(m.now)
     var confirm by remember { mutableStateOf(false) }
@@ -139,42 +158,62 @@ private fun NursingControls(m: Model, child: Child) {
 }
 
 @Composable
-private fun BottleControls(m: Model, child: Child) {
+internal fun BottleControls(m: Model, child: Child) {
     val types = listOf(Food.FORMULA, Food.MILK)
-    var food by remember { mutableStateOf(if (child.diet == Diet.BREAST) Food.MILK else Food.FORMULA) }
-    var amount by remember { mutableStateOf("") }
+    val history = remember(child.id, m.historyRevision) {
+        m.family.events.asReversed()
+            .filter { it.child == child.id && it.food in types && it.unit == "мл" }
+    }
+    var food by remember(child.diet) {
+        mutableStateOf(
+            when (child.diet) {
+                Diet.BREAST -> Food.MILK
+                Diet.FORMULA -> Food.FORMULA
+                else -> history.firstOrNull()?.food ?: Food.FORMULA
+            }
+        )
+    }
+    val volumes = remember(history, food) { history.frequentVolumes(food) }
+    var amount by remember(food) { mutableStateOf("") }
     val ml = amount.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     Panel {
         Text("Бутылочка", fontWeight = FontWeight.SemiBold)
         Choices(listOf("Смесь", "Сцеженное молоко"), types.indexOf(food)) { food = types[it] }
-        var savedId by remember { mutableStateOf<String?>(null) }
+        if (volumes.isNotEmpty()) {
+            Choices(volumes.map { "${it.numberText()} мл" }, volumes.indexOfFirst { it == ml }) {
+                amount = volumes[it].numberText()
+            }
+        }
         val largeText = LocalDensity.current.fontScale > 1.15f
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field("Объём, мл", amount, Modifier.weight(1f), KeyboardType.Decimal,
                 error = if (amount.isNotBlank() && ml == null) "Введите объём больше 0" else null) { amount = it }
             Action(if (largeText) "Записать" else "Записать сейчас", Modifier.weight(1f), enabled = ml != null) {
                 val id = uid()
-                val saved = m.save { f ->
-                    val event = Event(id = id, child = child.id, kind = Kind.FEED, start = m.now, food = food, amount = ml)
+                val saved = m.quickSave("bottle/${child.id}") { f ->
+                    val event = Event(
+                        id = id,
+                        child = child.id,
+                        kind = Kind.FEED,
+                        start = m.now,
+                        food = food,
+                        amount = ml
+                    )
                     f.change(listOf(event), m.now)
                 }
                 if (saved) {
-                    savedId = id
                     amount = ""
                     m.feedDate = m.family.today(m.now)
                 }
             }
         }
-        val savedEvent = remember(m.family, savedId) {
-            m.family.events.find { it.id == savedId && it.child == child.id && it.isMilkFeed }
-        }
-        savedEvent?.let { event ->
-            TextButton({ m.edit(event) }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text("Сохранено в ${event.start.hm(m.family.zone)} · ${event.label} · Изменить")
-            }
-        }
     }
 }
+
+internal fun List<Event>.frequentVolumes(food: Food): List<Double> =
+    filter { it.food == food }.mapNotNull { it.amount?.takeIf { value -> value > 0 } }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3)
+        .map { it.key }
 
 @Composable
 private fun FeedingReminder(m: Model, child: Child) {

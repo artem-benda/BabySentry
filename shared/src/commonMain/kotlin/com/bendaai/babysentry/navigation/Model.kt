@@ -6,6 +6,7 @@ import com.bendaai.babysentry.quickChildren
 import com.bendaai.babysentry.data.Database
 import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.LocalDate
+import kotlin.time.TimeSource
 
 enum class Page(val title: String) {
     TODAY("Сегодня"), FEED("Питание"), DIARY("Дневник"), STATS("Статистика"), MORE("Ещё"), SETTINGS("Настройки"),
@@ -14,6 +15,7 @@ enum class Page(val title: String) {
 }
 
 sealed interface Sheet {
+    data class Quick(val child: String, val shortcut: Shortcut?) : Sheet
     data class Profile(val child: Child?) : Sheet
     data class Sleep(val ids: List<String>, val opened: Long = timestamp(), val startNow: Boolean = false) : Sheet
     data class SleepChange(val event: Event, val action: SleepAction, val opened: Long = timestamp()) : Sheet
@@ -49,12 +51,13 @@ class Model(private val db: Database, private val alerts: Alerts) {
     var sheet by mutableStateOf<Sheet?>(null)
     var error by mutableStateOf<String?>(null)
     var warning by mutableStateOf<String?>(null)
-    var quickStart by mutableStateOf<Event?>(null)
-    private var previousSnooze: Long? = null
+    internal var lastChange by mutableStateOf<EntryChange?>(null)
+        private set
+    private var lastTap: Pair<String, TimeSource.Monotonic.ValueTimeMark>? = null
     var alertStatus by mutableStateOf("Проверяем разрешение…")
     var journalChild by mutableStateOf<String?>(null)
-    private var undoPhoto: Pair<String, String>? = null
-    var undo by mutableStateOf<Event?>(null)
+    var diaryKind by mutableStateOf<Kind?>(null)
+    var diaryFood by mutableStateOf<Food?>(null)
     var diaryDate by mutableStateOf(family.today(now))
     var feedChild by mutableStateOf<String?>(null)
     var feedDate by mutableStateOf(family.today(now))
@@ -79,7 +82,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             if (!db.changed()) return
             family = db.load()
             historyRevision++
-            quickStart = null
+            lastChange = null
             refreshAlerts()
         } catch (_: Exception) {
             warning = "Не удалось обновить дневник. Повторим автоматически."
@@ -110,19 +113,39 @@ class Model(private val db: Database, private val alerts: Alerts) {
         if (kind == null) {
             sheet = Sheet.Sleep(listOf(child.id), time, startNow = true)
         } else {
-            val event = Event(child = child.id, kind = kind, start = time)
-            previousSnooze = family.snoozed[child.id]
-            if (write(event)) quickStart = event
+            quickSave("sleep/${child.id}") {
+                it.change(listOf(Event(child = child.id, kind = kind, start = time)), now)
+            }
         }
     }
 
-    fun undoStart() {
-        val event = quickStart ?: return
-        save {
-            val changed = it.change(listOf(event), now, delete = true)
-            val snooze = previousSnooze
-            if (snooze != null && snooze > now) changed.copy(snoozed = changed.snoozed + (event.child to snooze))
-            else changed
+    fun wake(event: Event) = quickSave("sleep/${event.child}") {
+        check(it.events.contains(event) && event.end == null && !event.paused) { "Сон уже изменён" }
+        it.change(listOf(SleepAction.WAKE.applyTo(event, now)), now)
+    }
+
+    internal fun quickSave(key: String, transform: (Family) -> Family): Boolean {
+        val previous = lastTap
+        if (previous != null && previous.first == key && previous.second.elapsedNow().inWholeMilliseconds < 600) {
+            return false
+        }
+        val saved = save(transform = transform)
+        if (saved) lastTap = key to TimeSource.Monotonic.markNow()
+        return saved
+    }
+
+    fun recordDiaper(child: String, type: Diaper, note: String = "") = quickSave("diaper/$child") {
+        val event =
+            Event(child = child, kind = Kind.DIAPER, start = now, diaper = type, note = note.trim())
+        it.change(listOf(event), now)
+    }
+
+    fun shortcut(child: String, action: Shortcut?) {
+        when (action) {
+            Shortcut.ACTIVITY -> edit(child = child, kind = Kind.ACTIVITY)
+            Shortcut.GROWTH -> edit(child = child, kind = Kind.GROWTH)
+            Shortcut.MILESTONE -> edit(child = child, kind = Kind.MILESTONE)
+            else -> sheet = Sheet.Quick(child, action)
         }
     }
 
@@ -150,11 +173,40 @@ class Model(private val db: Database, private val alerts: Alerts) {
         if (page != Page.TODAY) stack.add(page)
     }
 
+    val addLabel: String?
+        get() = when (stack.last()) {
+            Page.FEED -> "Добавить кормление"
+            Page.GROWTH -> "Добавить измерение"
+            Page.DIAPERS -> "Записать смену"
+            Page.SOLIDS -> "Новый продукт"
+            Page.DIARY -> when (diaryKind) {
+                Kind.FEED -> "Добавить кормление"
+                Kind.DIAPER -> "Записать смену"
+                Kind.GROWTH -> "Добавить измерение"
+                Kind.MILESTONE -> "Добавить достижение"
+                Kind.ACTIVITY -> "Добавить занятие"
+                Kind.DAY, Kind.NIGHT -> "Добавить сон"
+                null -> "Добавить запись"
+            }
+
+            Page.TODAY, Page.REPORT -> "Добавить запись"
+            else -> null
+        }
+
     fun addEntry() {
         when (stack.last()) {
             Page.SOLIDS -> solidEntry()
-            Page.GROWTH -> edit(child = journalChild ?: family.children.firstOrNull()?.id, kind = Kind.GROWTH)
-            Page.DIAPERS -> edit(child = journalChild ?: family.children.firstOrNull()?.id, kind = Kind.DIAPER)
+            Page.GROWTH -> edit(
+                child = journalChild ?: family.children.firstOrNull()?.id,
+                kind = Kind.GROWTH
+            )
+
+            Page.DIAPERS -> edit(
+                child = journalChild ?: family.children.firstOrNull()?.id,
+                kind = Kind.DIAPER
+            )
+
+            Page.DIARY -> edit(kind = diaryKind ?: Kind.DAY, food = diaryFood)
             else -> edit()
         }
     }
@@ -164,7 +216,12 @@ class Model(private val db: Database, private val alerts: Alerts) {
             family.today(now), previous?.food ?: Food.PUREE, previous?.title.orEmpty().trim(), previous?.unit ?: "г")
     }
 
-    fun edit(e: Event? = null, child: String? = null, kind: Kind = if (stack.last() == Page.FEED) Kind.FEED else Kind.DAY) {
+    fun edit(
+        e: Event? = null,
+        child: String? = null,
+        kind: Kind = if (stack.last() == Page.FEED) Kind.FEED else Kind.DAY,
+        food: Food? = null,
+    ) {
         val date = when (stack.last()) {
             Page.FEED -> feedDate
             Page.DIARY -> diaryDate
@@ -176,7 +233,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             Page.FEED -> feedChild ?: family.children.firstOrNull()?.id
             else -> null
         }
-        sheet = Sheet.Editor(e, child ?: selectedChild, kind, date)
+        sheet = Sheet.Editor(e, child ?: selectedChild, kind, date, food)
     }
 
     private var scheduled: List<Reminder>? = null
@@ -245,6 +302,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             family.copy(events = family.events + original)
         } else family
         val next = transform(old)
+        val change = entryChange(old, next, image?.first, db)
         db.save(old, next, now, image)
         family = db.load(now)
         historyRevision++
@@ -257,11 +315,13 @@ class Model(private val db: Database, private val alerts: Alerts) {
         if (next.children.none { it.id == feedChild }) feedChild = null
         if (next.children.none { it.id == journalChild }) journalChild = null
         if (next.children.none { it.id == filter }) filter = null
-        if (next.children.isEmpty()) tab(Page.TODAY)
+        if (next.children.isEmpty()) {
+            diaryKind = null
+            diaryFood = null
+            tab(Page.TODAY)
+        }
         sheet = null
-        undo = null
-        undoPhoto = null
-        quickStart = null
+        lastChange = change
         refreshAlerts()
         if ((next.widgets && !old.widgets) || next.children.any { c ->
                 val prior = old.children.find { it.id == c.id }
@@ -277,16 +337,34 @@ class Model(private val db: Database, private val alerts: Alerts) {
 
     fun write(vararg rows: Event) = save { it.change(rows.toList(), now) }
 
-    fun undoRemove() {
-        val event = undo ?: return
-        save(undoPhoto) { it.change(listOf(event), now) }
+    fun dismissChange() {
+        lastChange = null
     }
 
-    fun remove(e: Event) {
-        val image = photo(e)?.let { e.id to it }
-        if (save { it.change(listOf(e), now, delete = true) }) {
-            undo = e
-            undoPhoto = image
+    fun undoLast() {
+        val change = lastChange ?: return
+        trySave {
+            now = timestamp()
+            // Historical edits may fall outside the live snapshot on either side of the edit.
+            val remaining = family.events.filterNot { it.id in change.ids }
+            val current = family.copy(events = remaining + change.after)
+            val restored = family.copy(
+                events = remaining + change.before,
+                confirmed = change.confirmed,
+                snoozed = change.snoozed,
+                children = family.children.map { c ->
+                    val prior = change.children.first { it.id == c.id }
+                    c.copy(nursing = prior.nursing, favorites = prior.favorites)
+                },
+            )
+            db.save(current, restored, now, change.photo)
+            family = db.load(now)
+            historyRevision++
+            lastChange = null
+            lastTap = null
+            refreshAlerts()
         }
     }
+
+    fun remove(e: Event) = save { it.change(listOf(e), now, delete = true) }
 }

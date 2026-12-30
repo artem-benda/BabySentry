@@ -1,6 +1,12 @@
 package com.bendaai.babysentry.ui.settings
 
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -24,6 +30,33 @@ fun SettingsScreen(m: Model) {
             Action("Применить пояс") {
                 m.save { it.copy(zoneId = parseZone(zone), confirmed = emptySet()) }
             }
+        }
+    }
+    Panel {
+        Heading("Действия в карточке")
+        Hint("Выберите три кнопки. Чтобы заменить кнопку, снимите одну отметку.")
+        var shortcuts by remember(f.shortcuts) { mutableStateOf(f.shortcuts) }
+        Shortcut.entries.forEach { action ->
+            val selected = action in shortcuts
+            val enabled = selected || shortcuts.size < 3
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(selected, enabled, role = Role.Checkbox) { checked ->
+                        shortcuts = if (checked) shortcuts + action else shortcuts - action
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SymbolIcon(action.symbol, Modifier.size(24.dp))
+                Text(action.label, Modifier.weight(1f))
+                Checkbox(selected, onCheckedChange = null, enabled = enabled)
+            }
+        }
+        Action(
+            "Сохранить кнопки · ${shortcuts.size}/3", primary = true,
+            enabled = shortcuts.size == 3 && shortcuts != f.shortcuts
+        ) {
+            m.save { it.copy(shortcuts = shortcuts) }
         }
     }
     Panel {

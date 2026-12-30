@@ -12,8 +12,8 @@ fun DiaryScreen(m: Model, report: Boolean) {
     val f = m.family
     val date = if (report) m.selected else m.diaryDate
     var days by remember { mutableIntStateOf(1) }
-    var kind by remember { mutableStateOf<Kind?>(null) }
-    var food by remember { mutableStateOf<Food?>(null) }
+    val kind = m.diaryKind
+    val food = m.diaryFood
     var search by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     val first = date.shift(1 - days)
@@ -33,17 +33,25 @@ fun DiaryScreen(m: Model, report: Boolean) {
             f.children.indexOfFirst { it.id == m.filter } + 1) { m.filter = f.children.getOrNull(it - 1)?.id }
         Action(if (expanded) "Скрыть фильтры" else "Фильтры · ${kind?.label ?: "Все события"}") { expanded = !expanded }
         Reveal(expanded) {
-            Choices(listOf("Все события") + Kind.entries.map { it.label }, (kind?.ordinal ?: -1) + 1) {
-                kind = Kind.entries.getOrNull(it - 1)
-                food = null
+            Choices(
+                listOf("Все события") + Kind.entries.map { it.label },
+                (kind?.ordinal ?: -1) + 1
+            ) {
+                m.diaryKind = Kind.entries.getOrNull(it - 1)
+                m.diaryFood = null
             }
             Reveal(kind == Kind.FEED) {
-                Choices(listOf("Все виды") + Food.entries.map { it.label }, (food?.ordinal ?: -1) + 1) {
-                    food = Food.entries.getOrNull(it - 1)
+                Choices(
+                    listOf("Все виды") + Food.entries.map { it.label },
+                    (food?.ordinal ?: -1) + 1
+                ) {
+                    m.diaryFood = Food.entries.getOrNull(it - 1)
                 }
             }
             Field("Поиск по заметкам и названиям", search) { search = it }
-            TextButton({ kind = null; food = null; search = ""; m.filter = null; days = 1 }) { Text("Сбросить фильтры") }
+            TextButton({
+                m.diaryKind = null; m.diaryFood = null; search = ""; m.filter = null; days = 1
+            }) { Text("Сбросить фильтры") }
         }
         if (!expanded && (search.isNotBlank() || food != null)) Hint(listOfNotNull(food?.label, search).joinToString(" · "))
     }
@@ -76,6 +84,5 @@ fun DiaryScreen(m: Model, report: Boolean) {
             HorizontalDivider()
         }
         if (rows.size > count) Action("Показать ещё · осталось ${rows.size - count}") { count += 30 }
-        Action("＋ Добавить запись", primary = true) { m.edit(kind = kind ?: Kind.DAY) }
     }
 }

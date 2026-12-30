@@ -91,7 +91,6 @@ internal fun JournalScreen(m: Model, page: Page) {
 private fun Solids(m: Model, c: Child) {
     val products = remember(c.id, m.historyRevision) { m.products(c) }
     var search by remember { mutableStateOf("") }
-    Action("＋ Новый продукт", primary = true) { m.solidEntry() }
     if (products.isEmpty()) Hint("Сюда попадут овощи, фрукты и блюда из дневника питания. Используйте одно название при повторных пробах.")
     else Field("Найти продукт · ${products.size}", search) { search = it }
     val results = products.filter { it.first().title.contains(search.trim(), true) }
@@ -133,10 +132,7 @@ private fun Diapers(m: Model, c: Child) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { type ->
                     Action(type.label, Modifier.weight(1f)) {
-                        if (m.save { family ->
-                                family.change(listOf(Event(child = c.id, kind = Kind.DIAPER, start = m.now,
-                                    diaper = type, note = note.trim())), m.now)
-                            }) note = ""
+                        if (m.recordDiaper(c.id, type, note)) note = ""
                     }
                 }
             }
@@ -156,7 +152,6 @@ private fun Growth(m: Model, c: Child) {
     val rows = remember(c.id, m.historyRevision) { m.journal(c, Kind.GROWTH, Kind.MILESTONE) }
     var metric by remember { mutableIntStateOf(0) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action("＋ Измерить", primary = true) { m.edit(child = c.id, kind = Kind.GROWTH) }
         Action("＋ Достижение") { m.edit(child = c.id, kind = Kind.MILESTONE) }
     }
     Panel {

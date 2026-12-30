@@ -30,7 +30,7 @@ class FamilyJournalDesktopTest {
             m.edit(old)
             m.remove(old)
             assertNull(db.photo(old.id))
-            m.undoRemove()
+            m.undoLast()
             assertEquals("xyz", db.photo(old.id))
             m.edit(old)
             assertTrue(m.write(old.copy(hasPhoto = false)))

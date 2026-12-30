@@ -20,8 +20,8 @@ internal fun NightSky(modifier: Modifier) {
         val h = size.height
         val t = progress.value
         val rise = LinearOutSlowInEasing.transform((t * 3.2f).coerceAtMost(1f))
-        val moon = Offset(w - 52.dp.toPx(), h * 0.42f + (1f - rise) * 32.dp.toPx())
-        val radius = 24.dp.toPx()
+        val moon = Offset(w - 30.dp.toPx(), h * 0.42f + (1f - rise) * 32.dp.toPx())
+        val radius = 17.dp.toPx()
         val gold = Color(0xffffedb8)
         drawCircle(
             Brush.radialGradient(listOf(gold.copy(alpha = 0.25f), gold.copy(alpha = 0f)), moon, radius * 2.4f),

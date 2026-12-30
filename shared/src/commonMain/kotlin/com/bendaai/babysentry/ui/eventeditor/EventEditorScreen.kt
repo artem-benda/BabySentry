@@ -86,31 +86,50 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             Choices(recent.map { it.caption() }, -1) { apply(recent[it]) }
         }
     }
-    Hint("Формат • ГГГГ-ММ-ДД ЧЧ:ММ")
     val from = runCatching { start.parse(z, "", old?.start) }.getOrNull()
     val until = runCatching { end.parse(z, "", old?.end) }.getOrNull()
-    EventTimeField("Начало", opened, f, start, when {
-        start.isBlank() -> "Укажите начало"
-        from != null && from > m.now -> "Начало в будущем"
-        from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
-        else -> null
-    }) { start = it }
-    Reveal(kind in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY)) {
-        EventTimeField("Конец • необязательно", opened, f, end, when {
-            until != null && until > m.now -> "Конец в будущем"
-            until != null && from != null && until <= from -> "Конец должен быть позже начала"
+    EventTimeField(
+        "Начало", opened, f, start, when {
+            start.isBlank() -> "Укажите начало"
+            from != null && from > m.now -> "Начало в будущем"
+            from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
             else -> null
-        }) { end = it }
+        }
+    ) { start = it }
+    val startDate = from?.let(f::today) ?: sheet.date
+    Reveal(kind in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY)) {
+        EventTimeField(
+            "Конец", opened, f, end, when {
+                until != null && until > m.now -> "Конец в будущем"
+                until != null && from != null && until <= from -> "Конец должен быть позже начала"
+                else -> null
+            }, defaultDate = startDate, optional = true
+        ) { end = it }
+        if (end.isBlank() && kind != Kind.ACTIVITY && old == null) Hint("Без времени окончания запустится таймер сна.")
     }
     Column(Modifier.fillMaxWidth().resizeSmoothly(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (kind) {
             Kind.NIGHT -> {
                 pauses.forEachIndexed { index, p ->
-                    EventTimeField("Пауза ${index+1} • начало", opened, f, p.first) { pauses[index] = p.copy(first = it) }
-                    EventTimeField("Снова спит • время", opened, f, p.second) { pauses[index] = p.copy(second = it) }
+                    EventTimeField(
+                        "Пауза ${index + 1} • начало",
+                        opened,
+                        f,
+                        p.first,
+                        defaultDate = startDate
+                    ) { pauses[index] = p.copy(first = it) }
+                    EventTimeField(
+                        "Снова спит • время",
+                        opened,
+                        f,
+                        p.second,
+                        defaultDate = LocalDate.Formats.ISO.parseOrNull(p.first.substringBefore(' '))
+                            ?: startDate,
+                        optional = true
+                    ) { pauses[index] = p.copy(second = it) }
                     TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
                 }
-                Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
+                Action("＋ Пробуждение") { pauses.add("$startDate ${opened.hm(z)}" to "") }
             }
             Kind.DAY -> Unit
             Kind.DIAPER -> Choices(Diaper.entries.map { it.label }, diaper?.ordinal ?: -1) { diaper = Diaper.entries[it] }
