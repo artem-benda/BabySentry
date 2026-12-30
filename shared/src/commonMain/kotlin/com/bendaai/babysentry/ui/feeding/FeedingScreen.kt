@@ -30,6 +30,7 @@ internal fun FeedingScreen(m: Model, wide: Boolean) {
             }
         }
     }
+    TextButton({ m.journalChild = child.id; m.stack.add(Page.SOLIDS) }) { Text("Дневник прикорма ›") }
     key(child.id) {
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

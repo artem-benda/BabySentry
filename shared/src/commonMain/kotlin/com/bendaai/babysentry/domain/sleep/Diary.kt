@@ -62,7 +62,8 @@ data class Child(
 }
 
 enum class Kind(val label: String) {
-    DAY("Дневной сон"), NIGHT("Ночной сон"), FEED("Питание"), ACTIVITY("Активность")
+    DAY("Дневной сон"), NIGHT("Ночной сон"), FEED("Питание"), ACTIVITY("Активность"),
+    DIAPER("Подгузник"), GROWTH("Измерения"), MILESTONE("Достижение")
 }
 
 @Serializable
@@ -84,9 +85,17 @@ data class Event(
     val note: String = "", val title: String = "", val food: Food? = null,
     val amount: Double? = null, val unit: String = "мл", val side: String = "",
     val nursing: NursingTime? = null,
+    val diaper: Diaper? = null,
+    val measurements: Measurements? = null,
+    val hasPhoto: Boolean = false,
 ) {
     val sleep get() = kind == Kind.DAY || kind == Kind.NIGHT
-    val label get() = food?.label ?: title.ifBlank { kind.label }
+    val label get() = when (kind) {
+        Kind.DIAPER -> "Подгузник · ${diaper?.label}"
+        Kind.GROWTH -> measurements?.label ?: kind.label
+        Kind.MILESTONE -> "Достижение · $title"
+        else -> food?.label ?: title.ifBlank { kind.label }
+    }
     val paused get() = pauses.any { it.end == null }
     fun segments(now: Long): List<Pair<Long, Long>> = buildList {
         var cursor = start
@@ -110,6 +119,7 @@ data class Family(
     val intervals: List<Int> = listOf(10, 20, 30),
     val roundTimes: Boolean = true,
     val animations: Boolean = true,
+    val widgets: Boolean = false,
 ) {
     val zone get() = TimeZone.of(zoneId)
     fun active(c: Child) = events.find { it.child == c.id && it.sleep && it.end == null }
@@ -156,6 +166,7 @@ data class Family(
             var prev = Long.MIN_VALUE
             for (e in rows.sortedBy { it.start }) {
                 val end = e.end ?: now
+                require(!e.hasPhoto || e.photoAllowed) { "Фото доступно для прикорма, еды, измерений и достижений" }
                 require(e.start <= now) { "${c.name} • Начало записи не может быть в будущем" }
                 require(end <= now) { "${c.name} • Конец записи не может быть в будущем" }
                 require(e.start.local(zone).date >= LocalDate.parse(c.birth)) {
@@ -193,7 +204,14 @@ data class Family(
                     }
                     require(e.amount == null || (e.amount.isFinite() && e.amount >= 0)) { "Количество должно быть числом не меньше 0" }
                 }
-                if (e.kind == Kind.ACTIVITY || e.food in listOf(Food.MEAL, Food.PUREE, Food.DRINK)) {
+                if (e.kind == Kind.DIAPER) requireNotNull(e.diaper) { "Выберите состояние подгузника" }
+                if (e.kind == Kind.GROWTH) {
+                    val values = e.measurements?.values.orEmpty().filterNotNull()
+                    require(values.isNotEmpty() && values.all { it.isFinite() && it > 0 }) {
+                        "Укажите хотя бы одно измерение. Значения должны быть больше нуля"
+                    }
+                }
+                if (e.kind == Kind.MILESTONE || e.kind == Kind.ACTIVITY || e.food in listOf(Food.MEAL, Food.PUREE, Food.DRINK)) {
                     require(e.title.isNotBlank()) { "Введите название" }
                 }
             }

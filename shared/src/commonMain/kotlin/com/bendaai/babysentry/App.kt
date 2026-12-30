@@ -23,6 +23,7 @@ import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import com.bendaai.babysentry.ui.profiles.*
 import com.bendaai.babysentry.ui.today.*
+import com.bendaai.babysentry.ui.family.*
 import com.bendaai.babysentry.ui.feeding.FeedingScreen
 import com.bendaai.babysentry.ui.sleepentry.*
 import com.bendaai.babysentry.ui.diary.*
@@ -47,6 +48,7 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
         m.refreshAlerts()
         while (true) {
             delay(1000)
+            m.refreshExternal()
             val t = timestamp()
             if (m.now != t) {
                 val f = m.family
@@ -86,7 +88,7 @@ private fun FamilyContent(m: Model) {
                             Heading("BabySentry")
                         }
                         if (wide) Tabs(m)
-                        if (wide) Action("＋ Добавить", primary = true) { m.edit() }
+                        if (wide) Action("＋ Добавить", primary = true) { m.addEntry() }
                     }
                     m.warning?.let { ChangingText(it) { message -> Hint(message) } }
                     m.quickStart?.let { event ->
@@ -97,7 +99,7 @@ private fun FamilyContent(m: Model) {
                         }
                     }
                     m.undo?.let { event ->
-                        TextButton({ m.write(event) }, Modifier.appear(event.id, distance = (-8).dp)) { Text("Запись удалена • Отменить") }
+                        TextButton({ m.undoRemove() }, Modifier.appear(event.id, distance = (-8).dp)) { Text("Запись удалена • Отменить") }
                     }
                     NavDisplay(backStack = m.stack, modifier = Modifier.weight(1f),
                         transitionSpec = {
@@ -117,11 +119,15 @@ private fun FamilyContent(m: Model) {
                                     Page.DIARY, Page.REPORT -> DiaryScreen(m, page == Page.REPORT)
                                     Page.STATS -> SleepStatsScreen(m)
                                     Page.SETTINGS -> SettingsScreen(m)
+                                    Page.MORE -> MoreScreen(m)
+                                    Page.PLAN -> PlanScreen(m)
+                                    Page.SOLIDS, Page.GROWTH, Page.DIAPERS -> JournalScreen(m, page)
+                                    Page.EXPORT -> ExportScreen(m)
                                 }
                             }
                         } })
                     if (!wide) {
-                        Action("＋ Добавить запись", Modifier.fillMaxWidth().padding(horizontal = 12.dp), primary = true) { m.edit() }
+                        Action("＋ Добавить запись", Modifier.fillMaxWidth().padding(horizontal = 12.dp), primary = true) { m.addEntry() }
                         Tabs(m, Modifier.fillMaxWidth())
                     }
                 }
@@ -156,8 +162,10 @@ private fun FamilyContent(m: Model) {
 @Composable
 private fun Tabs(m: Model, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = Arrangement.SpaceEvenly) {
-        Page.entries.filter { it != Page.REPORT }.forEach { page ->
-            val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT
+        val tabs = listOf(Page.TODAY, Page.FEED, Page.DIARY, Page.STATS, Page.MORE)
+        tabs.forEach { page ->
+            val selected = page == m.stack.last() || page == Page.STATS && m.stack.last() == Page.REPORT ||
+                page == Page.MORE && m.stack.last() !in tabs && m.stack.last() != Page.REPORT
             val motion = LocalMotion.current
             val focus = animateFloatAsState(if (selected) 1f else 0f, if (motion) tween(230) else snap(), label = "Вкладка")
             val tint by animateColorAsState(if (selected) colors.primary else colors.onSurfaceVariant,
@@ -174,7 +182,7 @@ private fun Tabs(m: Model, modifier: Modifier = Modifier) {
                             Page.FEED -> "♨"
                             Page.DIARY -> "▤"
                             Page.STATS, Page.REPORT -> "▥"
-                            Page.SETTINGS -> "⚙"
+                            else -> "•••"
                         }, Modifier.graphicsLayer {
                             scaleX = 1f + 0.12f * focus.value
                             scaleY = scaleX

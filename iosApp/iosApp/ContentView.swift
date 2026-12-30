@@ -35,6 +35,12 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
         self?.center.add(UNNotificationRequest(identifier: "test", content: content, trigger: nil))
     }, update: { [weak self] reminders in
         self?.replace(reminders)
+    }, choose: {
+        JournalFiles.shared.pick()
+    }, saveFile: { name, base64 in
+        JournalFiles.shared.save(name, base64)
+    }, snapshot: { json in
+        FamilyActivity.publish(json)
     })
 
     override init() {

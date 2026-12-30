@@ -118,6 +118,7 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
                 val awake = e.pauses.sumOf { (it.end ?: now) - it.start }
                 Hint("Пробуждений · ${e.pauses.size} · ${duration(awake)}")
             }
+            if (e.hasPhoto) Hint("Есть фото · открыть запись")
             if (e.note.isNotBlank()) Hint(e.note)
         }
         Hint(when {

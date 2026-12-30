@@ -32,6 +32,7 @@ fun TodayScreen(m: Model, wide: Boolean) {
             Heading("Режим сна")
             Hint("$date · ${m.now.hm(f.zone)}")
         }
+        Action("План дня") { m.tab(Page.PLAN) }
         if (f.children.size > 1) Action("☾ Вместе", enabled = f.children.any { f.active(it) == null }) {
             m.sheet = Sheet.Sleep(f.children.map { it.id })
         }

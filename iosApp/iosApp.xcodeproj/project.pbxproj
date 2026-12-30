@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+        AAB000000000000000000004 = {isa = PBXBuildFile; fileRef = AAB000000000000000000001; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+        AAB000000000000000000005 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (AAB000000000000000000004, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+        AAB000000000000000000006 = {isa = PBXTargetDependency; target = AAB000000000000000000007; targetProxy = AAB000000000000000000008; };
+        AAB000000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = 2E77002FF426A90A92E07BB8; proxyType = 1; remoteGlobalIDString = AAB000000000000000000007; remoteInfo = FamilyWidget; };
 /* Begin PBXFileReference section */
 		6E15A109019FB94FF38FAFF0 /* BabySentry.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BabySentry.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        AAB000000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FamilyWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -34,6 +39,8 @@
 			path = Configuration;
 			sourceTree = "<group>";
 		};
+        AAB000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = WidgetShared; sourceTree = "<group>"; };
+        AAB000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = FamilyWidget; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,6 +51,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+        AAB000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -51,7 +59,9 @@
 			isa = PBXGroup;
 			children = (
 				151605D2F7F1A54F5A3F2C1B /* Configuration */,
+                AAB000000000000000000003,
 				2AE9B1866392FBDAF0C5E839 /* iosApp */,
+                AAB000000000000000000002,
 				56B407D2BF90BC78C9C1A1CB /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				6E15A109019FB94FF38FAFF0 /* BabySentry.app */,
+                AAB000000000000000000001,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,13 +86,16 @@
 				80D22B6F75A776BB91415A9C /* Sources */,
 				606832C03A4EE16D187C9C48 /* Frameworks */,
 				783CE0E7DCFA361159778EAA /* Resources */,
+                AAB000000000000000000005,
 			);
 			buildRules = (
 			);
 			dependencies = (
+                AAB000000000000000000006,
 			);
 			fileSystemSynchronizedGroups = (
 				2AE9B1866392FBDAF0C5E839 /* iosApp */,
+                AAB000000000000000000002,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -90,6 +104,18 @@
 			productReference = 6E15A109019FB94FF38FAFF0 /* BabySentry.app */;
 			productType = "com.apple.product-type.application";
 		};
+        AAB000000000000000000007 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = AAB000000000000000000009;
+            buildPhases = (AAB000000000000000000010, AAB000000000000000000011, );
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (AAB000000000000000000002, AAB000000000000000000003, );
+            name = FamilyWidget;
+            productName = FamilyWidget;
+            productReference = AAB000000000000000000001;
+            productType = "com.apple.product-type.app-extension";
+        };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -119,6 +145,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+                AAB000000000000000000007,
 				CFC8D687C664753E9786753F /* iosApp */,
 			);
 		};
@@ -164,6 +191,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+        AAB000000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -298,6 +326,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Family.entitlements;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
@@ -326,6 +355,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Family.entitlements;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
@@ -346,6 +376,46 @@
 			};
 			name = Release;
 		};
+        AAB000000000000000000012 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                ARCHS = arm64;
+                CODE_SIGN_STYLE = Automatic;
+                CODE_SIGN_ENTITLEMENTS = Family.entitlements;
+                DEVELOPMENT_TEAM = "$(TEAM_ID)";
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = "FamilyWidget-Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+                PRODUCT_BUNDLE_IDENTIFIER = "$(FAMILY_APP_ID).FamilyWidget";
+                PRODUCT_NAME = FamilyWidget;
+                SKIP_INSTALL = YES;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
+        AAB000000000000000000013 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                ARCHS = arm64;
+                CODE_SIGN_STYLE = Automatic;
+                CODE_SIGN_ENTITLEMENTS = Family.entitlements;
+                DEVELOPMENT_TEAM = "$(TEAM_ID)";
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = "FamilyWidget-Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+                PRODUCT_BUNDLE_IDENTIFIER = "$(FAMILY_APP_ID).FamilyWidget";
+                PRODUCT_NAME = FamilyWidget;
+                SKIP_INSTALL = YES;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -367,6 +437,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+        AAB000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (AAB000000000000000000012, AAB000000000000000000013, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 2E77002FF426A90A92E07BB8 /* Project object */;

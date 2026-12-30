@@ -4,6 +4,11 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.os.Build
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.util.Base64
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +27,55 @@ private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPD
 class MainActivity : ComponentActivity(), Alerts {
     private var handler: ((List<String>, AlertAction) -> Unit)? = null
 
+    private var photoResult: ((String?) -> Unit)? = null
+    private val photos = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val callback = photoResult ?: return@registerForActivityResult
+        photoResult = null
+        if (uri == null) callback(null) else thread {
+            val value = runCatching {
+                val source = ImageDecoder.createSource(contentResolver, uri)
+                val image = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val scale = 1024.0 / maxOf(info.size.width, info.size.height)
+                    if (scale < 1) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1),
+                        (info.size.height * scale).toInt().coerceAtLeast(1))
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+                val bytes = ByteArrayOutputStream()
+                image.compress(Bitmap.CompressFormat.JPEG, 82, bytes)
+                Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+            }.getOrDefault("")
+            runOnUiThread { callback(value) }
+        }
+    }
+
+    override fun pickPhoto(result: (String?) -> Unit) {
+        photoResult = result
+        photos.launch(arrayOf("image/*"))
+    }
+
+    private var pendingFile: Pair<ByteArray, (String) -> Unit>? = null
+    private val documents = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
+        val (bytes, callback) = pendingFile ?: return@registerForActivityResult
+        pendingFile = null
+        val uri = response.data?.data
+        if (response.resultCode != RESULT_OK || uri == null) callback("Отменено") else thread {
+            val saved = runCatching { checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) } }
+            runOnUiThread { callback(if (saved.isSuccess) "Файл сохранён" else "Ошибка записи файла") }
+        }
+    }
+
+    override fun export(name: String, data: ByteArray, result: (String) -> Unit) {
+        pendingFile = data to result
+        documents.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (name.endsWith(".pdf")) "application/pdf" else "text/csv"
+            putExtra(Intent.EXTRA_TITLE, name)
+        })
+    }
+
+    override val widgetsSupported = true
+    override fun publish(family: Family) = publishWidgets(family)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -36,7 +90,14 @@ class MainActivity : ComponentActivity(), Alerts {
         if (Build.VERSION.SDK_INT >= 33 && !requested &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requested = true
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            sendBroadcast(Intent(this, SleepWidget::class.java)
+                .setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE))
         }
     }
 
@@ -102,7 +163,9 @@ class RestoreReminders : BroadcastReceiver() {
             try {
                 val db = Database(file.absolutePath)
                 try {
-                    context.scheduleAlarms(db.load().schedule(timestamp()))
+                    val family = db.load()
+                    context.scheduleAlarms(family.schedule(timestamp()))
+                    context.publishWidgets(family)
                 } finally {
                     db.close()
                 }
@@ -115,7 +178,7 @@ class RestoreReminders : BroadcastReceiver() {
     }
 }
 
-private fun Context.scheduleAlarms(reminders: List<Reminder>) {
+internal fun Context.scheduleAlarms(reminders: List<Reminder>) {
     val alarms = getSystemService(AlarmManager::class.java)
     val notifications = getSystemService(NotificationManager::class.java)
     notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Укладывание",NotificationManager.IMPORTANCE_DEFAULT))

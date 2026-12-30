@@ -13,9 +13,10 @@ class Database(path: String) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     init {
+        db.execSQL("PRAGMA busy_timeout=1000")
         db.execSQL("PRAGMA secure_delete=ON")
         val version = query("PRAGMA user_version") { it.step(); it.getLong(0) }
-        check(version in 0L..3L) { "Неизвестная версия дневника" }
+        check(version in 0L..4L) { "Неизвестная версия дневника" }
         if (version < 3) {
             db.execSQL("BEGIN IMMEDIATE")
             try {
@@ -54,6 +55,10 @@ class Database(path: String) {
                 throw e
             }
         }
+        if (version < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS photos(event TEXT PRIMARY KEY, jpeg TEXT NOT NULL)")
+            db.execSQL("PRAGMA user_version=4")
+        }
     }
 
     private fun <T> query(sql: String, block: (SQLiteStatement) -> T): T =
@@ -61,6 +66,23 @@ class Database(path: String) {
 
     private fun revision() = query("SELECT revision FROM family") { if (it.step()) it.getLong(0) else 0L }
     private var revision = 0L
+    fun changed() = revision != revision()
+
+    internal fun event(id: String) = rows("id=?") { it.bindText(1, id) }.singleOrNull()
+
+    fun photo(id: String) = query("SELECT jpeg FROM photos WHERE event=?") {
+        it.bindText(1, id)
+        if (it.step()) it.getText(0) else null
+    }
+
+    private fun setPhoto(id: String, data: String?) {
+        val sql = if (data == null) "DELETE FROM photos WHERE event=?" else "INSERT OR REPLACE INTO photos VALUES(?,?)"
+        query(sql) {
+            it.bindText(1, id)
+            if (data != null) it.bindText(2, data)
+            it.step()
+        }
+    }
 
     private fun metadata() = query("SELECT payload FROM family") {
         if (it.step()) json.decodeFromString<Family>(it.getText(0)) else Family()
@@ -86,6 +108,15 @@ class Database(path: String) {
                 while (statement.step()) add(json.decodeFromString(statement.getText(0)))
             }
         }
+
+    fun journal(child: String, kinds: List<Kind>, limit: Int? = null): List<Event> {
+        val filter = kinds.joinToString { "'${it.name}'" }
+        val tail = limit?.let { " LIMIT $it" }.orEmpty()
+        return rows("child=? AND kind IN ($filter) ORDER BY start DESC, rowid DESC$tail") { it.bindText(1, child) }
+    }
+
+    fun solids(child: String) = rows("""child=? AND kind='FEED'
+        AND json_extract(payload,'$.food') IN ('PUREE','MEAL') ORDER BY start, rowid""") { it.bindText(1, child) }
 
     fun period(from: Long, until: Long): List<Event> =
         rows("((start>=? AND start<?) OR (finish>? AND start<?)) ORDER BY start, rowid") {
@@ -115,7 +146,7 @@ class Database(path: String) {
     }
 
     fun load(now: Long = timestamp()): Family {
-        revision = revision()
+        val loadedRevision = revision()
         val family = metadata()
         val confirmed = query("SELECT child,date FROM confirmations") { s ->
             buildSet { while (s.step()) add(s.getText(0) + "/" + s.getText(1)) }
@@ -131,6 +162,7 @@ class Database(path: String) {
                 })
             }
         }.distinctBy { it.id }.sortedBy { it.start }
+        revision = loadedRevision
         return family.copy(events = events, confirmed = confirmed)
     }
 
@@ -146,7 +178,7 @@ class Database(path: String) {
         }
     }
 
-    fun save(old: Family, next: Family, now: Long) {
+    fun save(old: Family, next: Family, now: Long, image: Pair<String, String>? = null) {
         db.execSQL("BEGIN IMMEDIATE")
         try {
             check(revision == revision()) { "Дневник изменён в другом окне. Откройте приложение заново." }
@@ -154,6 +186,7 @@ class Database(path: String) {
             val before = old.events.associateBy { it.id }
             val after = next.events.associateBy { it.id }
             if (next.children.isEmpty()) {
+                db.execSQL("DELETE FROM photos")
                 db.execSQL("DELETE FROM confirmations")
                 db.execSQL("DELETE FROM events")
                 db.execSQL("DELETE FROM family")
@@ -168,6 +201,13 @@ class Database(path: String) {
                 (next.confirmed - old.confirmed).forEach { confirm(next, it, now) }
                 for (id in before.keys + after.keys) {
                     val event = after[id]
+                    if (image?.first == id && event?.hasPhoto == true) {
+                        setPhoto(id, image.second)
+                    } else if (before[id]?.hasPhoto == true && event?.hasPhoto != true) {
+                        setPhoto(id, null)
+                    } else if (event?.hasPhoto == true && before[id]?.hasPhoto != true) {
+                        require(photo(id) != null) { "Не удалось загрузить фото" }
+                    }
                     if (before[id] == event) continue
                     query("""INSERT INTO events VALUES(?,?,?,?,1,?,?,?)
                         ON CONFLICT(id) DO UPDATE SET child=excluded.child,start=excluded.start,
@@ -184,6 +224,10 @@ class Database(path: String) {
                     }
                 }
                 for (child in old.children.filter { c -> next.children.none { it.id == c.id } }) {
+                    query("DELETE FROM photos WHERE event IN (SELECT id FROM events WHERE child=?)") {
+                        it.bindText(1, child.id)
+                        it.step()
+                    }
                     query("DELETE FROM events WHERE child=?") {
                         it.bindText(1, child.id)
                         it.step()

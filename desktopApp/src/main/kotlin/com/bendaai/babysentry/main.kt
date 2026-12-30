@@ -10,6 +10,12 @@ import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.awt.image.BufferedImage
+import java.awt.RenderingHints
+import java.util.Base64
+import javax.imageio.ImageIO
+import javax.swing.JFileChooser
 import java.util.Timer
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
@@ -21,6 +27,33 @@ private class DesktopAlerts : Alerts {
     private var action: ((List<String>, AlertAction) -> Unit)? = null
     override fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {
         action = handler
+    }
+
+    override fun pickPhoto(result: (String?) -> Unit) {
+        val chooser = JFileChooser()
+        if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return result(null)
+        result(runCatching {
+            val source = checkNotNull(ImageIO.read(chooser.selectedFile))
+            val scale = minOf(1.0, 1024.0 / maxOf(source.width, source.height))
+            val image = BufferedImage((source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1), BufferedImage.TYPE_INT_RGB)
+            val g = image.createGraphics()
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.drawImage(source, 0, 0, image.width, image.height, null)
+            g.dispose()
+            val out = ByteArrayOutputStream()
+            ImageIO.write(image, "jpg", out)
+            Base64.getEncoder().encodeToString(out.toByteArray())
+        }.getOrDefault(""))
+    }
+
+    override fun export(name: String, data: ByteArray, result: (String) -> Unit) {
+        val chooser = JFileChooser().apply { selectedFile = File(name) }
+        if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return result("Отменено")
+        val file = chooser.selectedFile
+        if (file.exists() && JOptionPane.showConfirmDialog(null, "Заменить файл?", "BabySentry",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return result("Отменено")
+        result(runCatching { file.writeBytes(data); "Файл сохранён" }.getOrDefault("Ошибка записи файла"))
     }
 
     override fun test() {

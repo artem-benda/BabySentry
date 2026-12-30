@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:orientation="vertical" android:paddingVertical="3dp">
+        <TextView android:id="@+id/childState" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <Chronometer android:id="@+id/timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#97E3DD" android:textStyle="bold" />
+        <TextView android:id="@+id/forecast" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#CBD5EF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <Button android:id="@+id/firstAction" android:layout_width="wrap_content" android:layout_height="48dp"
+        android:minWidth="56dp" android:backgroundTint="#97E3DD" android:textColor="#102431"
+        android:textAllCaps="false" android:textSize="12sp" />
+    <Button android:id="@+id/secondAction" android:layout_width="wrap_content" android:layout_height="48dp"
+        android:minWidth="56dp" android:backgroundTint="#97E3DD" android:textColor="#102431"
+        android:textAllCaps="false" android:textSize="12sp" />
+</LinearLayout>

@@ -53,10 +53,11 @@ private fun Family.wakePrediction(
     kind: Kind,
     history: List<Event>,
     pausedSeconds: Long = 0,
+    napIndex: Int? = null,
 ): Prediction? {
     val matching = history.filter { it.kind == kind && it.end!! <= start }
     val byDate = if (kind == Kind.DAY) matching.groupBy { today(it.start) } else emptyMap()
-    val index = byDate[today(start)].orEmpty().size
+    val index = napIndex ?: byDate[today(start)].orEmpty().size
     val same = byDate.values.mapNotNull { it.getOrNull(index) }
     val useOrdinal = same.size >= 3
     val samples = (if (useOrdinal) same else matching).map { e ->
@@ -74,11 +75,10 @@ private fun Family.wakePrediction(
 }
 
 // With no configured night hours, use only a clear pattern near this local time.
-internal fun Family.projectedWake(child: Child, start: Long): Long? {
-    val history = sleepHistory(child, start)
-    val kind = child.suggested(start.hm(zone)) ?: run {
+internal fun Family.projectedKind(child: Child, start: Long): Kind? =
+    child.suggested(start.hm(zone)) ?: run {
         val minute = start.local(zone).time.toSecondOfDay() / 60
-        val nearby = history.filter {
+        val nearby = sleepHistory(child, start).filter {
             val delta = kotlin.math.abs(it.start.local(zone).time.toSecondOfDay() / 60 - minute)
             minOf(delta, 1440 - delta) <= 120
         }
@@ -87,11 +87,26 @@ internal fun Family.projectedWake(child: Child, start: Long): Long? {
         when {
             days >= 3 && days > nights -> Kind.DAY
             nights >= 3 && nights > days -> Kind.NIGHT
-            else -> return null
+            else -> null
         }
     }
-    return wakePrediction(start, kind, history)?.expectedWake
+
+internal fun Family.projectedWake(child: Child, start: Long, napIndex: Int? = null): Long? {
+    val kind = projectedKind(child, start) ?: return null
+    return wakePrediction(start, kind, sleepHistory(child, start), napIndex = napIndex)?.expectedWake
 }
+
+private fun gapEstimate(child: Child, anchor: Long, history: List<Event>): Estimate? {
+    val gaps = history.zipWithNext().mapNotNull { (a, b) ->
+        val gap = b.start - a.end!!
+        // Ignore missing nights and accidental splits.
+        if (gap !in 300L..(12 * 3600L)) null else Sample(gap, ((anchor - b.start) / 86400).toInt())
+    }
+    return if (child.adaptive && gaps.size >= 3) Estimate(gaps) else null
+}
+
+internal fun Family.awakeInterval(child: Child, now: Long) =
+    gapEstimate(child, now, sleepHistory(child, now))?.middle ?: child.awakeMinutes * 60L
 
 internal fun Family.predict(child: Child, now: Long): Prediction? {
     val sleep = active(child)
@@ -103,12 +118,7 @@ internal fun Family.predict(child: Child, now: Long): Prediction? {
     }
 
     val woke = last(child)
-    val gaps = history.zipWithNext().mapNotNull { (a, b) ->
-        val gap = b.start - a.end!!
-        // Ignore missing nights and accidental splits.
-        if (gap !in 300L..(12 * 3600L)) null else Sample(gap, ((anchor - b.start) / 86400).toInt())
-    }
-    val estimate = if (child.adaptive && gaps.size >= 3) Estimate(gaps) else null
+    val estimate = gapEstimate(child, anchor, history)
     val interval = estimate?.middle ?: (child.awakeMinutes * 60L)
     val nap = woke?.plus(interval)
     val bed = child.bedtime.takeIf { it.isNotBlank() }?.let {

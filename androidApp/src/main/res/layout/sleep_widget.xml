@@ -1,0 +1,9 @@
+<!-- RemoteViews are rendered by the launcher outside of the activity theme. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="Overdraw" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:background="#19233B" android:padding="10dp">
+    <TextView android:id="@+id/widgetTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#97E3DD" android:textStyle="bold" android:text="@string/app_name" />
+    <LinearLayout android:id="@+id/widgetRows" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>

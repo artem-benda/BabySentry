@@ -17,7 +17,7 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
     val day = f.today(sheet.opened)
     val children = f.children.filter { it.id in sheet.ids }
     val rows = remember { children.map { Entry(day.toString(), if (sheet.startNow) sheet.opened.hm(f.zone) else "", checked = f.active(it) == null) }.toMutableStateList() }
-    val chosen = rows.indices.filter { rows[it].checked }
+    val chosen = rows.indices.filter { rows[it].checked && f.active(children[it]) == null }
     fun setTime(i: Int, t: Long) {
         val hm = t.hm(f.zone)
         rows[i] = Entry(f.today(t).toString(), hm, children[i].suggested(hm) ?: rows[i].kind)

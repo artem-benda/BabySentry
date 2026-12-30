@@ -66,6 +66,14 @@ fun SettingsScreen(m: Model) {
         Action("Разрешения уведомлений") { m.enableAlerts() }
         Action("Тестовое уведомление") { m.testAlerts() }
     }
+    if (m.widgetsSupported) Panel {
+        Heading("Виджеты и экран блокировки")
+        Toggle("Показывать режим и быстрые действия", f.widgets) { active ->
+            m.save { it.copy(widgets = active) }
+        }
+        Hint("На телефоне будут видны имена, таймеры и прогноз сна. Кнопки позволяют изменить дневник без открытия приложения.")
+        if (f.widgets) Hint("Добавьте виджет BabySentry на домашний экран. Для экрана блокировки разрешите уведомления Android или Live Activities на iPhone.")
+    }
     f.children.forEach { child ->
         Panel {
             Text("${child.symbol} ${child.name}", color = child.tint())

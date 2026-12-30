@@ -81,7 +81,7 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                                         .semantics { contentDescription = "${c.name} ${e.label} ${a.hm(f.zone)} — ${b.hm(f.zone)}" }
                                         .clickable { m.edit(e) })
                                 }
-                            } else {
+                            } else if (e.kind == Kind.FEED || e.kind == Kind.ACTIVITY) {
                                 Box(Modifier.offset(x = (position(e.start) - 22.dp).coerceIn(0.dp, width - 44.dp),
                                     y = if (e.kind == Kind.FEED) 36.dp else 80.dp)
                                     .size(44.dp).clickable { m.edit(e) }

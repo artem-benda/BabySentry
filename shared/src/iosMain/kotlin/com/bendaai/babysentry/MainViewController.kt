@@ -2,7 +2,8 @@ package com.bendaai.babysentry
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.ComposeUIViewController
-import com.bendaai.babysentry.domain.sleep.Reminder
+import com.bendaai.babysentry.domain.sleep.*
+import kotlin.io.encoding.Base64
 import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
 
@@ -11,11 +12,46 @@ class IosAlerts(
     private val checkPermission: () -> Unit,
     private val sendTest: () -> Unit,
     private val update: (List<Reminder>) -> Unit,
+    private val choose: () -> Unit,
+    private val saveFile: (String, String) -> Unit,
+    private val snapshot: (String) -> Unit,
 ) : Alerts {
     private var handler: ((List<String>, AlertAction) -> Unit)? = null
     private var pending: Pair<List<String>, AlertAction>? = null
 
     private var onStatus: ((String) -> Unit)? = null
+
+    private var onPhoto: ((String?) -> Unit)? = null
+    private var onFile: ((String) -> Unit)? = null
+
+    override fun pickPhoto(result: (String?) -> Unit) {
+        onPhoto = result
+        choose()
+    }
+
+    fun picked(value: String?) {
+        onPhoto?.invoke(value)
+        onPhoto = null
+    }
+
+    override fun export(name: String, data: ByteArray, result: (String) -> Unit) {
+        onFile = result
+        saveFile(name, Base64.encode(data))
+    }
+
+    fun exported(message: String) {
+        onFile?.invoke(message)
+        onFile = null
+    }
+
+    override val widgetsSupported = true
+    override fun publish(family: Family) = snapshot(widgetJson(family))
+
+    fun quickAction(path: String, child: String, token: String, operation: String): Boolean = runCatching {
+        val family = performQuickChange(path, child, token, operation)
+        replace(family.schedule(timestamp()))
+        publish(family)
+    }.isSuccess
 
     override fun status(result: (String) -> Unit) {
         onStatus = result

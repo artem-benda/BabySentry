@@ -10,6 +10,7 @@ import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import kotlinx.datetime.*
+import com.bendaai.babysentry.ui.family.JournalPhoto
 
 @Composable
 fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
@@ -21,12 +22,21 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
     var kind by remember { mutableStateOf(old?.kind ?: sheet.kind) }
     var start by remember { mutableStateOf(old?.start?.stamp(z) ?: "${sheet.date} ${opened.hm(z)}") }
     var end by remember { mutableStateOf(old?.end?.stamp(z).orEmpty()) }
-    var title by remember { mutableStateOf(old?.title.orEmpty()) }
-    var note by remember { mutableStateOf(old?.note.orEmpty()) }
-    var food by remember { mutableStateOf(old?.food) }
+    var title by remember { mutableStateOf(old?.title ?: sheet.title) }
+    var note by remember { mutableStateOf(old?.note ?: sheet.note) }
+    var food by remember { mutableStateOf(old?.food ?: sheet.food) }
+    val id = remember(sheet) { old?.id ?: uid() }
+    var diaper by remember { mutableStateOf(old?.diaper) }
+    val measurements = remember {
+        (old?.measurements?.values ?: listOf(null, null, null)).map { it?.numberText().orEmpty() }.toMutableStateList()
+    }
+    val originalPhoto = remember(old) { old?.let { m.photo(it) } }
+    var photo by remember { mutableStateOf(originalPhoto) }
+    val photoAllowed = kind == Kind.GROWTH || kind == Kind.MILESTONE ||
+        kind == Kind.FEED && food in listOf(Food.PUREE, Food.MEAL)
     var all by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf(old?.amount?.toString().orEmpty()) }
-    var unit by remember { mutableStateOf(old?.unit ?: "мл") }
+    var unit by remember { mutableStateOf(old?.unit ?: sheet.unit) }
     var side by remember { mutableStateOf(old?.side.orEmpty()) }
     var replaceTimer by remember { mutableStateOf(false) }
     val timing = old?.nursing?.takeIf { !replaceTimer && kind == Kind.FEED && food == Food.BREAST }
@@ -50,7 +60,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
         all = false
     }
     val c = f.children.find { it.id == child } ?: return
-    Choices(Kind.entries.map { it.label },kind.ordinal) {
+    Choices(Kind.entries.map { it.label }, kind.ordinal) {
         if (kind.ordinal != it && old == null) clearDetails()
         kind = Kind.entries[it]
     }
@@ -85,7 +95,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
         from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
         else -> null
     }) { start = it }
-    Reveal(kind != Kind.FEED) {
+    Reveal(kind in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY)) {
         EventTimeField("Конец • необязательно", opened, f, end, when {
             until != null && until > m.now -> "Конец в будущем"
             until != null && from != null && until <= from -> "Конец должен быть позже начала"
@@ -103,6 +113,22 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                 Action("＋ Пробуждение") { pauses.add(opened.stamp(z) to "") }
             }
             Kind.DAY -> Unit
+            Kind.DIAPER -> Choices(Diaper.entries.map { it.label }, diaper?.ordinal ?: -1) { diaper = Diaper.entries[it] }
+            Kind.GROWTH -> {
+                Hint("Заполните одно или несколько измерений")
+                Measurements.labels.forEachIndexed { index, label ->
+                    val value = measurements[index]
+                    val invalid = value.isNotBlank() && value.trim().replace(',', '.').toDoubleOrNull()
+                        ?.let { it.isFinite() && it > 0 } != true
+                    Field(label, value, keyboard = KeyboardType.Decimal,
+                        error = if (invalid) "Введите число больше нуля" else null) { measurements[index] = it }
+                }
+            }
+            Kind.MILESTONE -> {
+                val options = listOf("Первая улыбка", "Первый зуб", "Первые шаги", "Первое слово", "Фото месяца")
+                Choices(options, options.indexOf(title)) { title = options[it] }
+                Field("Достижение", title) { title = it }
+            }
             Kind.ACTIVITY -> {
                 Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
             }
@@ -143,19 +169,43 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             Toggle("Сохранить в избранном · ${c.name}", favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
         }
     }
-    Field("Заметка",note) { note = it }
+    if (photoAllowed) {
+        photo?.let { JournalPhoto(it) }
+        FlowRow {
+            Action(if (photo == null) "Добавить фото" else "Заменить фото") {
+                m.pickPhoto { value ->
+                    if (value != null && value.isNotBlank()) photo = value
+                    if (value == "") m.error = "Не удалось открыть фото"
+                }
+            }
+            if (photo != null) TextButton({ photo = null }) { Text("Убрать фото") }
+        }
+    } else if (photo != null) {
+        Hint("При сохранении этого типа записи фото будет удалено.")
+    }
+    Field(if (photoAllowed) "Наблюдения" else "Заметка", note) { note = it }
     Action("Сохранить",Modifier.fillMaxWidth(),true) {
-        m.save {
+        val attached = photo.takeIf { photoAllowed }
+        m.save(attached?.takeIf { it != originalPhoto }?.let { id to it }) {
             val a = start.parse(z, "Начало", old?.start)
             val item = food.takeIf { kind == Kind.FEED }
             val finish = when {
                 timing != null -> a + (old.end!! - old.start)
                 item == Food.BREAST -> a + parseMinutes(minutes, "Длительность кормления") * 60L
-                kind == Kind.FEED || end.isBlank() -> null
+                kind !in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY) || end.isBlank() -> null
                 else -> end.parse(z, "Конец", old?.end)
             }
-            val e = Event(id = old?.id ?: uid(), child = c.id, kind = kind, start = a, end = finish,
-                title = if (kind == Kind.ACTIVITY || item in listOf(Food.MEAL,Food.DRINK,Food.PUREE)) title else "",
+            fun measurement(index: Int): Double? {
+                val value = measurements[index].trim()
+                if (value.isBlank()) return null
+                return requireNotNull(value.replace(',', '.').toDoubleOrNull()) {
+                    "${Measurements.labels[index]} — введите число"
+                }
+            }
+            val e = Event(id = id, child = c.id, kind = kind, start = a, end = finish,
+                diaper = diaper.takeIf { kind == Kind.DIAPER }, hasPhoto = attached != null,
+                measurements = if (kind == Kind.GROWTH) Measurements(measurement(0), measurement(1), measurement(2)) else null,
+                title = if (kind == Kind.MILESTONE || kind == Kind.ACTIVITY || item in listOf(Food.MEAL,Food.DRINK,Food.PUREE)) title else "",
                 note = note, food = item,
                 nursing = timing,
                 side = timing?.sides ?: if (item == Food.BREAST) side else "",
@@ -169,7 +219,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                     Pause(p.first.parse(z, "Пауза ${i + 1} • Начало", prior?.start),p.second.takeIf(String::isNotBlank)?.parse(z, "Пауза ${i + 1} • Конец", prior?.end))
                 })
             val changed = it.change(listOf(e), m.now)
-            val updated = if (e.sleep || favorite == null) changed else {
+            val updated = if (e.kind !in listOf(Kind.FEED, Kind.ACTIVITY) || favorite == null) changed else {
                 val choices = if (favorite == true) (listOf(e.favorite()) + c.favorites).distinct() else c.favorites - e.favorite()
                 changed.copy(children = changed.children.map { child ->
                     if (child.id == c.id) child.copy(favorites = choices) else child
