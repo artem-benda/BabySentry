@@ -2,7 +2,7 @@
 
 Локальный дневник сна, питания, ухода и развития для семьи с одним, двумя или тремя детьми. Реализация на Kotlin Multiplatform, Compose Multiplatform, Navigation 3 и SQLite.
 
-[ТЗ](docs/BabySentry-MVP.md) · [Спецификация](docs/BabySentry-Spec.md) · [Прототип](docs/BabySentry.html)
+[ТЗ](docs/BabySentry-MVP.md) · [Спецификация](docs/BabySentry-Spec.md) · [Прототип](docs/BabySentry.html) · [UX-аудит](docs/BabySentry-UX-Audit.md)
 
 ## Запуск
 
