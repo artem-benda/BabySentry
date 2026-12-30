@@ -4,7 +4,7 @@ import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.LocalDate
 import kotlin.test.*
 
-class FeedingTest {
+class FeedingTest : RussianLocaleTest() {
     private val date = LocalDate(2026, 12, 12)
     private val a = Child(name = "Миша", birth = "2026-03-01", slot = 0)
     private val b = a.copy(id = uid(), name = "Лена", slot = 1)
@@ -86,14 +86,21 @@ class FeedingTest {
 
     @Test
     fun reminderIsOptInAndIgnoresSolidFoodAndExpiredTriggers() {
-        val feeds = listOf(bottle(at("12:00"), 100.0), bottle(at("10:30"), 50.0),
-            bottle(at("12:45"), 10.0, Food.MEAL).copy(title = "Обед"))
+        val feeds = listOf(
+            bottle(at("12:00"), 100.0), bottle(at("10:30"), 50.0),
+            bottle(at("12:45"), 10.0, Food.MEAL).copy(title = "Обед")
+        )
         val family = f.copy(events = feeds)
         assertTrue(family.schedule(at("13:00")).isEmpty())
         val enabled = family.updateChild(a.id) { it.copy(feedInterval = 90) }
-        assertEquals(listOf(Reminder(at("13:30"), listOf(a.id), a.name, feeding = true)), enabled.schedule(at("13:00")))
+        assertEquals(
+            listOf(Reminder(at("13:30"), listOf(a.id), a.name, feeding = true)),
+            enabled.schedule(at("13:00"))
+        )
         assertTrue(enabled.schedule(at("13:30")).isEmpty())
-        assertFailsWith<IllegalArgumentException> { enabled.updateChild(a.id) { it.copy(feedInterval = 0) }.validate(at("13:00")) }
+        assertFailsWith<IllegalArgumentException> {
+            enabled.updateChild(a.id) { it.copy(feedInterval = 0) }.validate(at("13:00"))
+        }
     }
 
     @Test
@@ -111,16 +118,22 @@ class FeedingTest {
     @Test
     fun concurrentSleepAndFeedingRemindersRemainDistinctForTriplets() {
         val children = (0..2).map { slot ->
-            a.copy(id = uid(), slot = slot, name = "Ребёнок $slot", bedtime = "21:00", rise = "07:00",
-                reminders = true, adaptive = false, awake = 120 + slot, feedInterval = 120 + slot)
+            a.copy(
+                id = uid(), slot = slot, name = "Ребёнок $slot", bedtime = "21:00", rise = "07:00",
+                reminders = true, adaptive = false, awake = 120 + slot, feedInterval = 120 + slot
+            )
         }
         val events = children.flatMap {
-            listOf(bottle(at("10:00"), 90.0).copy(child = it.id),
-                Event(child = it.id, kind = Kind.DAY, start = at("09:00"), end = at("10:00")))
+            listOf(
+                bottle(at("10:00"), 90.0).copy(child = it.id),
+                Event(child = it.id, kind = Kind.DAY, start = at("09:00"), end = at("10:00"))
+            )
         }
         val planned = f.copy(children = children, events = events).schedule(at("11:00"))
         assertEquals(6, planned.size)
         assertEquals(3, planned.count { it.feeding })
-        assertEquals(planned.filter { it.feeding }.map { it.at }, planned.filterNot { it.feeding }.map { it.at })
+        assertEquals(
+            planned.filter { it.feeding }.map { it.at },
+            planned.filterNot { it.feeding }.map { it.at })
     }
 }

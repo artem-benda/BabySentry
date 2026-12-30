@@ -1,6 +1,7 @@
 package com.bendaai.babysentry
 
 import androidx.compose.runtime.*
+import platform.Foundation.*
 import androidx.compose.ui.window.ComposeUIViewController
 import com.bendaai.babysentry.domain.sleep.*
 import kotlin.io.encoding.Base64
@@ -16,6 +17,18 @@ class IosAlerts(
     private val saveFile: (String, String) -> Unit,
     private val snapshot: (String) -> Unit,
 ) : Alerts {
+    private val preferences = NSUserDefaults.standardUserDefaults
+    override val systemTag get() = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en-US"
+    override val languageTag get() = preferences.stringForKey("language")
+    override fun saveLanguage(tag: String?) {
+        if (tag == null) preferences.removeObjectForKey("language")
+        else preferences.setObject(tag, forKey = "language")
+    }
+
+    init {
+        Languages.configure(systemTag, languageTag)
+    }
+
     private var handler: ((List<String>, AlertAction) -> Unit)? = null
     private var pending: Pair<List<String>, AlertAction>? = null
 
@@ -47,11 +60,12 @@ class IosAlerts(
     override val widgetsSupported = true
     override fun publish(family: Family) = snapshot(widgetJson(family))
 
-    fun quickAction(path: String, child: String, token: String, operation: String): Boolean = runCatching {
-        val family = performQuickChange(path, child, token, operation)
-        replace(family.schedule(timestamp()))
-        publish(family)
-    }.isSuccess
+    fun quickAction(path: String, child: String, token: String, operation: String): Boolean =
+        runCatching {
+            val family = performQuickChange(path, child, token, operation)
+            replace(family.schedule(timestamp()))
+            publish(family)
+        }.isSuccess
 
     override fun status(result: (String) -> Unit) {
         onStatus = result

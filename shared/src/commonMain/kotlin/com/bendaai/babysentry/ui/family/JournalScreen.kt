@@ -1,5 +1,7 @@
 package com.bendaai.babysentry.ui.family
 
+import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.Languages
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,17 +21,18 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 
 @Composable
 internal fun MoreScreen(m: Model) {
-    Heading("Семейный дневник")
+    Heading(Strings.familyDiary)
     val links = listOf(
-        Page.PLAN to "Сегодня • факты и прогноз",
-        Page.SOLIDS to "Продукты, порции и наблюдения",
-        Page.DIAPERS to "Быстрая смена и история",
-        Page.GROWTH to "Измерения, достижения и фото",
-        Page.EXPORT to "Сравнение периодов • PDF и CSV",
-        Page.SETTINGS to if (m.widgetsSupported) "Профили, виджеты и уведомления" else "Профили, режим и уведомления",
+        Page.PLAN to Strings.todayEntriesAndPredictions,
+        Page.SOLIDS to Strings.foodsPortionsAndObservations,
+        Page.DIAPERS to Strings.quickChangeAndHistory,
+        Page.GROWTH to Strings.measurementsMilestonesAndPhotos,
+        Page.EXPORT to Strings.comparePeriodsPdfAndCsv,
+        Page.SETTINGS to if (m.widgetsSupported) Strings.profilesWidgetsAndNotifications else Strings.profilesRoutinesAndNotifications,
     )
     links.forEachIndexed { index, (page, subtitle) ->
-        Panel(Modifier.appear(page, index * 36).clickable(role = Role.Button) { m.stack.add(page) }) {
+        Panel(
+            Modifier.appear(page, index * 36).clickable(role = Role.Button) { m.stack.add(page) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(page.title, fontWeight = FontWeight.SemiBold, color = colors.primary)
@@ -45,25 +48,35 @@ internal fun MoreScreen(m: Model) {
 internal fun PlanScreen(m: Model) {
     val f = m.family
     var selected by remember { mutableStateOf<String?>(null) }
-    val plan = remember(f, m.now / 60) { f.dayPlan(m.now) }
-    Heading("План дня · ${f.today(m.now)}")
+    val plan = remember(Languages.current, f, m.now / 60) { f.dayPlan(m.now) }
+    Heading(Strings.dayPlan0(f.today(m.now)))
     if (f.children.size > 1) {
-        Choices(listOf("Все") + f.children.map { it.name }, f.children.indexOfFirst { it.id == selected } + 1) {
+        Choices(
+            listOf(Strings.labelAll) + f.children.map { it.name },
+            f.children.indexOfFirst { it.id == selected } + 1) {
             selected = f.children.getOrNull(it - 1)?.id
         }
     }
-    Hint("≈ Прогноз по режиму и записям за 14 дней. План уточняется после каждого сна и кормления.")
+    Hint(Strings.basedOnRoutinesAnd14Days)
     val visible = plan.filter { selected == null || it.child.id == selected }
     for (actual in listOf(false, true)) {
         val points = visible.filter { it.actual == actual }
         Panel {
-            Heading(if (actual) "Уже в дневнике" else "До конца дня")
-            if (points.isEmpty()) Hint(if (actual) "Записей пока нет" else "Нет предстоящих событий. Проверьте режим или добавьте записи.")
+            Heading(if (actual) Strings.alreadyLogged else Strings.restOfToday)
+            if (points.isEmpty()) Hint(if (actual) Strings.noEntriesYetLabel else Strings.nothingPlannedCheckRoutinesOrAdd)
             points.groupBy { it.time / 60 }.forEach { (_, rows) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text((if (actual) "" else "≈ ") + rows.first().time.hm(f.zone), fontWeight = FontWeight.Bold)
+                    Text(
+                        (if (actual) "" else "≈ ") + rows.first().time.hm(f.zone),
+                        fontWeight = FontWeight.Bold
+                    )
                     Column {
-                        rows.forEach { p -> Text("${p.child.symbol} ${p.child.name} · ${p.label}", color = p.child.tint()) }
+                        rows.forEach { p ->
+                            Text(
+                                "${p.child.symbol} ${p.child.name} · ${p.label}",
+                                color = p.child.tint()
+                            )
+                        }
                     }
                 }
             }
@@ -76,7 +89,9 @@ internal fun JournalScreen(m: Model, page: Page) {
     val f = m.family
     val c = f.children.find { it.id == m.journalChild } ?: f.children.firstOrNull() ?: return
     Heading(page.title)
-    Choices(f.children.map { it.name }, f.children.indexOf(c)) { m.journalChild = f.children[it].id }
+    Choices(f.children.map { it.name }, f.children.indexOf(c)) {
+        m.journalChild = f.children[it].id
+    }
     key(c.id, page) {
         when (page) {
             Page.SOLIDS -> Solids(m, c)
@@ -91,20 +106,22 @@ internal fun JournalScreen(m: Model, page: Page) {
 private fun Solids(m: Model, c: Child) {
     val products = remember(c.id, m.historyRevision) { m.products(c) }
     var search by remember { mutableStateOf("") }
-    if (products.isEmpty()) Hint("Сюда попадут овощи, фрукты и блюда из дневника питания. Используйте одно название при повторных пробах.")
-    else Field("Найти продукт · ${products.size}", search) { search = it }
+    if (products.isEmpty()) Hint(Strings.foodsFromTheFeedingDiaryAppear)
+    else Field(Strings.findFood0(products.size), search) { search = it }
     val results = products.filter { it.first().title.contains(search.trim(), true) }
-    if (products.isNotEmpty() && results.isEmpty()) Hint("Такого продукта пока нет")
+    if (products.isNotEmpty() && results.isEmpty()) Hint(Strings.foodNotFound)
     results.forEach { rows ->
         val first = rows.first()
         key(first.id) {
             var expanded by remember { mutableStateOf(false) }
             Panel {
                 Text(first.title, fontWeight = FontWeight.Bold, color = c.tint())
-                Hint("Впервые ${m.family.today(first.start)} · записей ${rows.size}")
+                Hint(Strings.firstTried0Entries1(m.family.today(first.start), rows.size))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Action("Повторить") { m.solidEntry(rows.last()) }
-                    TextButton({ expanded = !expanded }) { Text(if (expanded) "Скрыть историю" else "История ▾") }
+                    Action(Strings.repeat) { m.solidEntry(rows.last()) }
+                    TextButton({
+                        expanded = !expanded
+                    }) { Text(if (expanded) Strings.hideHistory else Strings.history) }
                 }
                 Reveal(expanded) { Entries(m, c, rows.asReversed()) }
             }
@@ -124,10 +141,15 @@ private fun Diapers(m: Model, c: Child) {
     }
     var note by remember(rows) { mutableStateOf("") }
     Panel {
-        Heading("Сегодня · $count")
-        Hint(if (last == null) "Смен пока нет" else "Последняя смена · ${last.start.stamp(f.zone)} · ${duration(m.now - last.start)} назад")
-        Field("Заметка • необязательно", note) { note = it }
-        Hint("Нажмите, чтобы записать смену сейчас")
+        Heading(Strings.today0(count))
+        Hint(
+            if (last == null) Strings.noChangesYet else Strings.lastChange01Ago(
+                last.start.stamp(f.zone),
+                duration(m.now - last.start)
+            )
+        )
+        Field(Strings.noteOptional, note) { note = it }
+        Hint(Strings.tapToLogAChangeNow)
         Diaper.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { type ->
@@ -139,11 +161,11 @@ private fun Diapers(m: Model, c: Child) {
         }
         TextButton({
             m.sheet = Sheet.Editor(null, c.id, Kind.DIAPER, today, note = note)
-        }) { Text("Указать другое время") }
+        }) { Text(Strings.chooseAnotherTime) }
     }
     if (rows.isNotEmpty()) Panel {
         Entries(m, c, rows.take(limit), limit)
-        if (rows.size > limit) Action("Показать ещё") { limit += 12 }
+        if (rows.size > limit) Action(Strings.showMore) { limit += 12 }
     }
 }
 
@@ -152,26 +174,36 @@ private fun Growth(m: Model, c: Child) {
     val rows = remember(c.id, m.historyRevision) { m.journal(c, Kind.GROWTH, Kind.MILESTONE) }
     var metric by remember { mutableIntStateOf(0) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action("＋ Достижение") { m.edit(child = c.id, kind = Kind.MILESTONE) }
+        Action(Strings.milestoneLabel) { m.edit(child = c.id, kind = Kind.MILESTONE) }
     }
     Panel {
         Choices(Measurements.labels, metric) { metric = it }
-        val points = rows.asReversed().mapNotNull { e -> e.measurements?.values?.get(metric)?.let { e to it } }
-        if (points.isEmpty()) Hint("Пока нет измерений. Значения отображаются без медицинской оценки.")
+        val points = rows.asReversed()
+            .mapNotNull { e -> e.measurements?.values?.get(metric)?.let { e to it } }
+        if (points.isEmpty()) Hint(Strings.noMeasurementsYetValuesAreShown)
         else {
             val max = points.maxOf { it.second }
             val scroll = rememberScrollState()
             LaunchedEffect(points.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
             val progress = revealProgress(metric)
-            Hint("Нажмите на дату для правки. Прокрутите график, чтобы увидеть ранние записи.")
-            Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Hint(Strings.tapADateToEditScroll)
+            Row(
+                Modifier.horizontalScroll(scroll),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 for ((e, value) in points) {
-                    Column(Modifier.clickable(onClickLabel = "Изменить измерение") { m.edit(e) }.padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.clickable(onClickLabel = Strings.editMeasurement) { m.edit(e) }
+                            .padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(value.numberText(), color = c.tint())
                         Box(Modifier.height(110.dp), contentAlignment = Alignment.BottomCenter) {
-                            Box(Modifier.width(32.dp).fillMaxHeight((value / max).toFloat() * progress.value)
-                                .background(c.tint(), RoundedCornerShape(6.dp)))
+                            Box(
+                                Modifier.width(32.dp)
+                                    .fillMaxHeight((value / max).toFloat() * progress.value)
+                                    .background(c.tint(), RoundedCornerShape(6.dp))
+                            )
                         }
                         val date = m.family.today(e.start).toString()
                         Hint(date.drop(5).split("-").reversed().joinToString("."))
@@ -183,9 +215,18 @@ private fun Growth(m: Model, c: Child) {
     }
     rows.groupBy { m.family.today(it.start).toString().take(7) }.forEach { (month, events) ->
         key(month) {
-            var open by remember { mutableStateOf(month == m.family.today(rows.first().start).toString().take(7)) }
+            var open by remember {
+                mutableStateOf(
+                    month == m.family.today(rows.first().start).toString().take(7)
+                )
+            }
             Panel {
-                Action("$month · записей ${events.size} " + if (open) "▴" else "▾") { open = !open }
+                Action(
+                    Strings.monthEntryCount(
+                        month,
+                        events.size
+                    ) + if (open) "▴" else "▾"
+                ) { open = !open }
                 Reveal(open) { Entries(m, c, events) }
             }
         }
@@ -198,15 +239,26 @@ private fun Entries(m: Model, c: Child, rows: List<Event>, initial: Int = 12) {
     rows.take(count).forEach { event ->
         Hint(m.family.today(event.start).toString())
         EventLine(c, event, m.family.zone, m.now) { m.edit(event) }
-        if (event.hasPhoto) remember(event, m.historyRevision) { m.photo(event) }?.let { JournalPhoto(it) }
+        if (event.hasPhoto) remember(
+            event,
+            m.historyRevision
+        ) { m.photo(event) }?.let { JournalPhoto(it) }
         HorizontalDivider()
     }
-    if (count < rows.size) Action("Показать ещё") { count += 12 }
+    if (count < rows.size) Action(Strings.showMore) { count += 12 }
 }
 
 @Composable
 internal fun JournalPhoto(encoded: String) {
-    val image = remember(encoded) { runCatching { Base64.decode(encoded).decodeToImageBitmap() }.getOrNull() }
-    if (image != null) Image(image, "Фото из дневника", Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp)))
-    else Hint("Не удалось открыть фото")
+    val image = remember(encoded) {
+        runCatching {
+            Base64.decode(encoded).decodeToImageBitmap()
+        }.getOrNull()
+    }
+    if (image != null) Image(
+        image,
+        Strings.diaryPhoto,
+        Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp))
+    )
+    else Hint(Strings.couldNotOpenPhoto)
 }

@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.components
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -21,7 +22,12 @@ internal fun MotionProvider(enabled: Boolean, content: @Composable () -> Unit) {
 
 internal fun pageTransition(enabled: Boolean, direction: Int): ContentTransform {
     if (!enabled) return EnterTransition.None togetherWith ExitTransition.None
-    val enter = fadeIn(tween(195, easing = LinearOutSlowInEasing)) + slideInHorizontally(tween(300, easing = LinearOutSlowInEasing)) {
+    val enter = fadeIn(tween(195, easing = LinearOutSlowInEasing)) + slideInHorizontally(
+        tween(
+            300,
+            easing = LinearOutSlowInEasing
+        )
+    ) {
         direction * it / 12
     }
     val exit = fadeOut(tween(155)) + slideOutHorizontally(tween(170)) { -direction * it / 20 }
@@ -64,16 +70,24 @@ internal fun Modifier.resizeSmoothly(): Modifier =
     if (LocalMotion.current) animateContentSize(tween(240, easing = FastOutSlowInEasing)) else this
 
 @Composable
-internal fun Reveal(visible: Boolean, spacing: Dp = 10.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun Reveal(
+    visible: Boolean,
+    spacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val enabled = LocalMotion.current
     AnimatedVisibility(
         visible,
         enter = if (enabled) expandVertically(tween(260), Alignment.Top) + fadeIn(tween(190, 50))
-                else EnterTransition.None,
+        else EnterTransition.None,
         exit = if (enabled) shrinkVertically(tween(200), Alignment.Top) + fadeOut(tween(140))
-               else ExitTransition.None,
+        else ExitTransition.None,
     ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content
+        )
     }
 }
 
@@ -87,8 +101,8 @@ internal fun <T> ChangingText(value: T, content: @Composable (T) -> Unit) {
         value,
         transitionSpec = {
             (fadeIn(tween(180, 65)) + slideInVertically(tween(240)) { it / 4 }) togetherWith
-                (fadeOut(tween(100)) + slideOutVertically(tween(145)) { -it / 4 })
+                    (fadeOut(tween(100)) + slideOutVertically(tween(145)) { -it / 4 })
         },
-        label = "Смена показателя",
+        label = Strings.metricChange,
     ) { content(it) }
 }

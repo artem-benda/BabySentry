@@ -46,7 +46,7 @@ final class JournalFiles: NSObject, PHPickerViewControllerDelegate, UIDocumentPi
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         do {
             guard let data = Data(base64Encoded: base64), let host = presenter else {
-                finish("Ошибка сохранения")
+                finish(FamilyStorage.text("Save failed"))
                 return
             }
             try data.write(to: url, options: [.atomic, .completeFileProtection])
@@ -54,15 +54,15 @@ final class JournalFiles: NSObject, PHPickerViewControllerDelegate, UIDocumentPi
             let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
             picker.delegate = self
             host.present(picker, animated: true)
-        } catch { finish("Ошибка сохранения") }
+        } catch { finish(FamilyStorage.text("Save failed")) }
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        finish("Файл сохранён")
+        finish(FamilyStorage.text("File saved"))
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        finish("Отменено")
+        finish(FamilyStorage.text("Canceled"))
     }
 
     private func finish(_ message: String) {

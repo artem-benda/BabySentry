@@ -22,7 +22,7 @@ import java.io.File
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
-class FeedingScreenTest {
+class FeedingScreenTest : RussianLocaleTest() {
     private val child = Child(name = "Миша", birth = "2024-01-01", slot = 0)
     private val sibling = child.copy(id = uid(), name = "Саша", slot = 1)
 
@@ -34,12 +34,22 @@ class FeedingScreenTest {
         val old = NursingTimer(now - 70 * 86400, BreastSide.RIGHT)
             .finish(child.id, now - 70 * 86400 + 45)
         val history = (1..10).map {
-            Event(child = child.id, kind = Kind.FEED, food = Food.MILK, amount = 80.0, start = now - it * 86400)
+            Event(
+                child = child.id,
+                kind = Kind.FEED,
+                food = Food.MILK,
+                amount = 80.0,
+                start = now - it * 86400
+            )
         }
         val original = Database(file.path)
         try {
             val f = original.load()
-            original.save(f, f.copy(children = listOf(child.copy(nursing = timer)), events = history + old), now)
+            original.save(
+                f,
+                f.copy(children = listOf(child.copy(nursing = timer)), events = history + old),
+                now
+            )
         } finally {
             original.close()
         }
@@ -59,14 +69,18 @@ class FeedingScreenTest {
             m.feedDate = m.family.today(now)
             m.feedDays = 30
             assertEquals(11, m.feedReport(child).total.rows.size)
-            assertEquals(history.last().start - old.start, m.feedReport(child).total.rows.first().gap)
+            assertEquals(
+                history.last().start - old.start,
+                m.feedReport(child).total.rows.first().gap
+            )
         } finally {
             reopened.close()
             file.delete()
         }
     }
 
-    private fun SemanticsNode.descendants(): List<SemanticsNode> = listOf(this) + children.flatMap { it.descendants() }
+    private fun SemanticsNode.descendants(): List<SemanticsNode> =
+        listOf(this) + children.flatMap { it.descendants() }
 
     @Test
     fun switchPauseResumeAndFinishSaveOneEntryForSelectedChild() {
@@ -80,20 +94,26 @@ class FeedingScreenTest {
             MotionProvider(false) {
                 MaterialTheme(colorScheme = Night) {
                     Surface(color = Night.background) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             FeedingScreen(m, false)
                         }
                     }
                 }
             }
         }
+
         fun settle() = repeat(4) { scene.render().close() }
         fun tap(label: String) {
-            val button = scene.semanticsOwners.single().rootSemanticsNode.descendants().single { node ->
-                node.config.contains(SemanticsActions.OnClick) &&
-                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.startsWith(label) }
-            }
+            val button =
+                scene.semanticsOwners.single().rootSemanticsNode.descendants().single { node ->
+                    node.config.contains(SemanticsActions.OnClick) &&
+                            node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                                .any { it.text.startsWith(label) }
+                }
             scene.sendPointerEvent(PointerEventType.Press, button.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release, button.boundsInRoot.center)
             settle()
@@ -129,11 +149,21 @@ class FeedingScreenTest {
         val db = Database(":memory:")
         try {
             val m = Model(db, object : Alerts {
-                override fun requestPermission() { requests++ }
-                override fun replace(reminders: List<Reminder>) { scheduled = reminders }
+                override fun requestPermission() {
+                    requests++
+                }
+
+                override fun replace(reminders: List<Reminder>) {
+                    scheduled = reminders
+                }
             })
             assertTrue(m.save { it.copy(children = listOf(child, sibling)) })
-            val feed = Event(child = sibling.id, kind = Kind.FEED, food = Food.MILK, start = timestamp() - 1500)
+            val feed = Event(
+                child = sibling.id,
+                kind = Kind.FEED,
+                food = Food.MILK,
+                start = timestamp() - 1500
+            )
             assertTrue(m.write(feed))
             assertEquals(0, requests)
             assertTrue(m.save { f -> f.updateChild(sibling.id) { it.copy(feedInterval = 90) } })
@@ -175,7 +205,8 @@ class FeedingScreenTest {
             repeat(3) { scene.render().close() }
             val save = nodes().single { node ->
                 node.config.contains(SemanticsActions.OnClick) &&
-                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Сохранить" }
+                        node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                            .any { it.text == "Сохранить" }
             }
             assertTrue(save.config[SemanticsActions.OnClick].action!!.invoke())
             assertEquals(feed.copy(note = "Заметка"), db.load().events.single())

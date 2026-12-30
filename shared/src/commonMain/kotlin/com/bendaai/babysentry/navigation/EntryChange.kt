@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.navigation
 
+import com.bendaai.babysentry.Strings
 import com.bendaai.babysentry.data.Database
 import com.bendaai.babysentry.domain.sleep.*
 
@@ -21,10 +22,15 @@ internal class EntryChange(
                 ?.let { prior -> prior.sleep && prior.end == null } == true
         }
         val label = when {
-            after.isEmpty() -> "Удалено · ${event.label}"
-            wakeTime != null -> "Проснулся · ${duration(event.length(wakeTime))}"
-            rows.size > 1 -> "Сон сохранён"
-            event.amount != null -> "${event.label} ${event.amount.numberText()} ${event.unit}"
+            after.isEmpty() -> Strings.deleted0(event.label)
+            wakeTime != null -> Strings.wokeDuration(duration(event.length(wakeTime)))
+            rows.size > 1 -> Strings.sleepSaved
+            event.amount != null -> "${event.label} ${event.amount.numberText()} ${
+                VolumeUnit.label(
+                    event.unit
+                )
+            }"
+
             else -> event.label
         }
         val time = wakeTime ?: event.start

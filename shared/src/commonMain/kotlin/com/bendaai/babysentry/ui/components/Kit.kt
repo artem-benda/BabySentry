@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.components
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -56,15 +57,15 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
     val scale = animateFloatAsState(
         if (pressed && enabled && motion) 0.96f else 1f,
         if (!motion) snap() else if (pressed) tween(75) else spring(0.65f, 550f),
-        label = "Нажатие",
+        label = Strings.press,
     )
     val background by animateColorAsState(
         if (primary) colors.primary else colors.surfaceVariant,
-        if (motion) tween(170) else snap(), label = "Выбор",
+        if (motion) tween(170) else snap(), label = Strings.selection,
     )
     val foreground by animateColorAsState(
         if (primary) colors.onPrimary else colors.onSurface,
-        if (motion) tween(170) else snap(), label = "Текст кнопки",
+        if (motion) tween(170) else snap(), label = Strings.buttonText,
     )
     Button({
         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
@@ -80,9 +81,14 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
         )) { Text(label, fontSize = 14.sp) }
 }
 
+internal fun String.normalizeDigits() = buildString {
+    this@normalizeDigits.forEach { append(it.digitToIntOrNull()?.digitToChar() ?: if (it == '٫') '.' else it) }
+}
+
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier,
                       keyboard: KeyboardType = KeyboardType.Text, error: String? = null, change: (String) -> Unit) {
-    OutlinedTextField(value, change, modifier.fillMaxWidth(), singleLine = true,
+    val numeric = keyboard == KeyboardType.Number || keyboard == KeyboardType.Decimal
+    OutlinedTextField(value, { change(if (numeric) it.normalizeDigits() else it) }, modifier.fillMaxWidth(), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), isError = error != null,
         supportingText = error?.let { { Text(it) } },
         shape = RoundedCornerShape(12.dp), label = { Text(label) })
@@ -103,7 +109,7 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
 }
 
 @Composable fun EventLine(child: Child, e: Event, zone: TimeZone, now: Long, edit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Изменить запись", onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = Strings.editEntry, onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(e.start.hm(zone), fontWeight = FontWeight.Bold)
         Column(Modifier.weight(1f)) {
@@ -111,21 +117,21 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
             Text("${child.symbol} ${child.name}", color = child.tint(), fontSize = 14.sp)
             if (e.food == Food.BREAST) {
                 val time = e.nursing
-                if (time != null) Hint("Левая ${time.left.timerText()} · Правая ${time.right.timerText()} · последняя ${time.last.label.lowercase()}")
-                else if (e.side.isNotBlank()) Hint(e.side)
+                if (time != null) Hint(Strings.left0Right1Last2(time.left.timerText(), time.right.timerText(), time.last.label.lowercase()))
+                else if (e.side.isNotBlank()) Hint(FeedSide.label(e.side))
             }
             if (e.kind == Kind.NIGHT && e.pauses.isNotEmpty()) {
                 val awake = e.pauses.sumOf { (it.end ?: now) - it.start }
-                Hint("Пробуждений · ${e.pauses.size} · ${duration(awake)}")
+                Hint(Strings.wakeUps01(e.pauses.size, duration(awake)))
             }
-            if (e.hasPhoto) Hint("Есть фото · открыть запись")
+            if (e.hasPhoto) Hint(Strings.photoOpenEntry)
             if (e.note.isNotBlank()) Hint(e.note)
         }
         Hint(when {
-            e.sleep && e.end == null -> if (e.paused) "Пауза" else "Спит"
+            e.sleep && e.end == null -> if (e.paused) Strings.pause else Strings.sleeping
             e.nursing != null -> e.nursing.total.timerText()
             e.end != null -> duration(e.length(now))
-            e.amount != null -> "${e.amount.toString().removeSuffix(".0")} ${e.unit}"
+            e.amount != null -> "${e.amount.numberText()} ${VolumeUnit.label(e.unit)}"
             else -> "›"
         })
     }

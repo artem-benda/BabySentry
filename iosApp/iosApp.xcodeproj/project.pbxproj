@@ -107,7 +107,7 @@
         AAB000000000000000000007 = {
             isa = PBXNativeTarget;
             buildConfigurationList = AAB000000000000000000009;
-            buildPhases = (AAB000000000000000000010, AAB000000000000000000011, );
+            buildPhases = (AAB000000000000000000010, AAB000000000000000000011, AAB000000000000000000099, );
             buildRules = ();
             dependencies = ();
             fileSystemSynchronizedGroups = (AAB000000000000000000002, AAB000000000000000000003, );
@@ -135,6 +135,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+                "zh-Hans", hi, es, ar, ru,
 				en,
 				Base,
 			);
@@ -152,6 +153,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+        AAB000000000000000000099 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		783CE0E7DCFA361159778EAA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;

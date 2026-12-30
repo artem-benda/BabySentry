@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.feeding
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,14 +24,14 @@ internal fun FeedingScreen(m: Model, wide: Boolean) {
     val child = f.children.find { it.id == m.feedChild } ?: f.children.firstOrNull() ?: return
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically) {
-        Heading("Кормление")
+        Heading(Strings.feeding)
         if (f.children.size > 1) {
             Choices(f.children.map { it.name + if (it.nursing != null) " •" else "" }, f.children.indexOf(child)) {
                 m.feedChild = f.children[it].id
             }
         }
     }
-    TextButton({ m.journalChild = child.id; m.stack.add(Page.SOLIDS) }) { Text("Дневник прикорма ›") }
+    TextButton({ m.journalChild = child.id; m.stack.add(Page.SOLIDS) }) { Text(Strings.solidsDiary) }
     key(child.id) {
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -59,11 +60,11 @@ private fun FeedControls(m: Model, child: Child) {
     Panel {
         Text("${child.symbol} ${child.name}", color = tint, fontWeight = FontWeight.SemiBold)
         when {
-            timer != null -> Hint("Начало кормления · ${timer.start.hm(f.zone)}")
-            latest == null -> Hint("Пока нет записей молочных кормлений")
+            timer != null -> Hint(Strings.feedingStarted0(timer.start.hm(f.zone)))
+            latest == null -> Hint(Strings.noMilkFeedsYet)
             else -> {
-                Text("С начала кормления · ${duration(m.now - latest.start)}")
-                Hint(listOfNotNull(stamp, latest.label, latest.amount?.let { "${it.shortNumber()} мл" }).joinToString(" · "))
+                Text(Strings.sinceFeedingStarted0(duration(m.now - latest.start)))
+                Hint(listOfNotNull(stamp, latest.label, latest.amount?.let { Strings.volumeMlMessage(it.shortNumber()) }).joinToString(" · "))
             }
         }
     }
@@ -72,19 +73,19 @@ private fun FeedControls(m: Model, child: Child) {
     val showBreast = timer != null || child.diet == Diet.BREAST || showBoth
     val showBottle = child.diet == Diet.FORMULA || showBoth
     if (child.diet == Diet.TABLE) {
-        Action("Добавить блюдо", Modifier.fillMaxWidth(), primary = true) {
+        Action(Strings.addMeal, Modifier.fillMaxWidth(), primary = true) {
             m.edit(child = child.id, kind = Kind.FEED, food = Food.MEAL)
         }
     }
     if (showBreast || expanded) {
         Panel {
-            Text("Грудное кормление", fontWeight = FontWeight.SemiBold)
+            Text(Strings.breastfeedingLabel, fontWeight = FontWeight.SemiBold)
             if (breast != null) {
                 Hint(
                     when (val last = breast.lastSide) {
-                        null -> "Последняя сторона не указана"
-                        "Обе" -> "В прошлый раз обе стороны, порядок неизвестен"
-                        else -> "В прошлый раз закончили · $last"
+                        null -> Strings.lastSideUnknown
+                        Strings.bothSides -> Strings.bothSidesLastTimeOrderUnknown
+                        else -> Strings.lastSide0(last)
                     }
                 )
             }
@@ -94,7 +95,7 @@ private fun FeedControls(m: Model, child: Child) {
     if (showBottle || expanded) BottleControls(m, child)
     if (!showBreast || !showBottle) {
         TextButton({ expanded = !expanded }) {
-            Text(if (expanded) "Скрыть другие варианты" else "Другие варианты кормления ▾")
+            Text(if (expanded) Strings.hideOtherOptions else Strings.otherFeedingOptions)
         }
     }
     FeedingReminder(m, child)
@@ -112,9 +113,9 @@ internal fun NursingControls(m: Model, child: Child) {
         Column(Modifier.fillMaxWidth().background(child.tint().copy(alpha = 0.12f), RoundedCornerShape(14.dp))
             .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(reading.total.timerText(), fontSize = 34.sp, lineHeight = 42.sp, color = child.tint())
-            Hint(if (timer.since == null) "Пауза" else "Сейчас · ${timer.side.label}")
+            Hint(if (timer.since == null) Strings.pause else Strings.now0(timer.side.label))
         }
-    } else Hint("Выберите сторону, чтобы запустить таймер")
+    } else Hint(Strings.selectASideToStartThe)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BreastSide.entries.forEach { side ->
             val running = timer?.since != null && timer.side == side
@@ -123,10 +124,10 @@ internal fun NursingControls(m: Model, child: Child) {
             Action(label, Modifier.weight(1f).semantics {
                 selected = running
                 stateDescription = when {
-                    running -> "Таймер идёт, нажмите для паузы"
-                    timer == null -> "Начать кормление"
-                    timer.since == null -> "Продолжить кормление"
-                    else -> "Сменить сторону"
+                    running -> Strings.timerRunningTapToPause
+                    timer == null -> Strings.startFeeding
+                    timer.since == null -> Strings.resumeFeeding
+                    else -> Strings.switchSides
                 }
             }, primary = running) {
                 setTimer { time ->
@@ -139,21 +140,21 @@ internal fun NursingControls(m: Model, child: Child) {
         if (timer != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val paused = timer.since == null
-                Action(if (paused) "Продолжить" else "Пауза", Modifier.weight(1f)) {
+                Action(if (paused) Strings.resume else Strings.pause, Modifier.weight(1f)) {
                     setTimer { timer.change(if (paused) timer.side else null, it) }
                 }
-                Action("Завершить", Modifier.weight(1f), primary = true, enabled = (reading?.total ?: 0) > 0) {
+                Action(Strings.finish, Modifier.weight(1f), primary = true, enabled = (reading?.total ?: 0) > 0) {
                     if (m.save { it.finishFeed(child.id, m.now) }) m.feedDate = m.family.today(timer.start)
                 }
             }
-            TextButton({ confirm = true }) { Text("Отменить кормление") }
+            TextButton({ confirm = true }) { Text(Strings.cancelFeeding) }
         }
     }
     if (confirm && timer != null) {
-        AlertDialog({ confirm = false }, title = { Text("Сбросить таймер?") },
-            text = { Text("Кормление ${child.name} не сохранится в дневнике.") },
-            confirmButton = { TextButton({ confirm = false; setTimer { null } }) { Text("Сбросить") } },
-            dismissButton = { TextButton({ confirm = false }) { Text("Вернуться") } })
+        AlertDialog({ confirm = false }, title = { Text(Strings.resetTimer) },
+            text = { Text(Strings.feedingFor0WillNotBe(child.name)) },
+            confirmButton = { TextButton({ confirm = false; setTimer { null } }) { Text(Strings.reset) } },
+            dismissButton = { TextButton({ confirm = false }) { Text(Strings.goBack) } })
     }
 }
 
@@ -162,7 +163,7 @@ internal fun BottleControls(m: Model, child: Child) {
     val types = listOf(Food.FORMULA, Food.MILK)
     val history = remember(child.id, m.historyRevision) {
         m.family.events.asReversed()
-            .filter { it.child == child.id && it.food in types && it.unit == "мл" }
+            .filter { it.child == child.id && it.food in types && it.unit == VolumeUnit.ML }
     }
     var food by remember(child.diet) {
         mutableStateOf(
@@ -177,18 +178,18 @@ internal fun BottleControls(m: Model, child: Child) {
     var amount by remember(food) { mutableStateOf("") }
     val ml = amount.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     Panel {
-        Text("Бутылочка", fontWeight = FontWeight.SemiBold)
-        Choices(listOf("Смесь", "Сцеженное молоко"), types.indexOf(food)) { food = types[it] }
+        Text(Strings.bottle, fontWeight = FontWeight.SemiBold)
+        Choices(listOf(Strings.formula, Strings.expressedMilk), types.indexOf(food)) { food = types[it] }
         if (volumes.isNotEmpty()) {
-            Choices(volumes.map { "${it.numberText()} мл" }, volumes.indexOfFirst { it == ml }) {
+            Choices(volumes.map { Strings.volumeMlMessage(it.numberText()) }, volumes.indexOfFirst { it == ml }) {
                 amount = volumes[it].numberText()
             }
         }
         val largeText = LocalDensity.current.fontScale > 1.15f
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field("Объём, мл", amount, Modifier.weight(1f), KeyboardType.Decimal,
-                error = if (amount.isNotBlank() && ml == null) "Введите объём больше 0" else null) { amount = it }
-            Action(if (largeText) "Записать" else "Записать сейчас", Modifier.weight(1f), enabled = ml != null) {
+            Field(Strings.volumeMl, amount, Modifier.weight(1f), KeyboardType.Decimal,
+                error = if (amount.isNotBlank() && ml == null) Strings.enterAVolumeAbove0 else null) { amount = it }
+            Action(if (largeText) Strings.logLabel else Strings.logNow, Modifier.weight(1f), enabled = ml != null) {
                 val id = uid()
                 val saved = m.quickSave("bottle/${child.id}") { f ->
                     val event = Event(
@@ -228,22 +229,22 @@ private fun FeedingReminder(m: Model, child: Child) {
     Panel(compact = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                Text("Напоминание о кормлении")
+                Text(Strings.feedingReminder)
                 Hint(when {
-                    interval == null -> "Выключено"
-                    child.nursing != null -> "Пересчитаем после завершения"
-                    next == null -> "После первой записи через ${duration(interval * 60L)}"
-                    next <= m.now -> "Интервал прошёл · ${duration(interval * 60L)}"
-                    else -> "Через ${duration(interval * 60L)} от начала · " +
+                    interval == null -> Strings.off
+                    child.nursing != null -> Strings.recalculatesWhenFinished
+                    next == null -> Strings.afterFirstEntry0(duration(interval * 60L))
+                    next <= m.now -> Strings.intervalElapsed0(duration(interval * 60L))
+                    else -> Strings.timeFromStart(duration(interval * 60L)) +
                         if (f.today(next) == f.today(m.now)) next.hm(f.zone) else next.stamp(f.zone)
                 })
             }
-            TextButton({ editing = !editing }) { Text(if (editing) "Скрыть" else "Настроить") }
+            TextButton({ editing = !editing }) { Text(if (editing) Strings.hide else Strings.setUp) }
         }
         Reveal(editing) {
-            Hint("Одно напоминание от начала последнего грудного кормления или бутылочки. Новая запись сдвинет время.")
-            Field("Интервал, мин", minutes, keyboard = KeyboardType.Number,
-                error = if (minutes.isNotBlank() && (minutes.toIntOrNull() ?: 0) <= 0) "Введите целое число больше 0" else null) {
+            Hint(Strings.oneReminderFromTheStartOf)
+            Field(Strings.intervalMin, minutes, keyboard = KeyboardType.Number,
+                error = if (minutes.isNotBlank() && (minutes.toIntOrNull() ?: 0) <= 0) Strings.enterAPositiveWholeNumber else null) {
                 minutes = it
             }
             val pending = minutes.toIntOrNull()?.takeIf { it > 0 }
@@ -251,16 +252,16 @@ private fun FeedingReminder(m: Model, child: Child) {
                 val start = child.nursing?.start ?: f.latestFeed(child)?.start
                 val at = start?.plus(pending * 60L)
                 Hint(when {
-                    at == null -> "После первого кормления"
-                    at <= m.now -> "Интервал уже прошёл. Отсчёт начнётся со следующего кормления."
-                    else -> "Следующее напоминание · ${at.stamp(f.zone)}"
+                    at == null -> Strings.afterFirstFeeding
+                    at <= m.now -> Strings.intervalElapsedTimingStartsWithThe
+                    else -> Strings.nextReminder0(at.stamp(f.zone))
                 })
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Action("Сохранить", primary = true, enabled = pending != null) { save(pending) }
-                if (interval != null) Action("Выключить") { save(null) }
+                Action(Strings.save, primary = true, enabled = pending != null) { save(pending) }
+                if (interval != null) Action(Strings.turnOff) { save(null) }
             }
-            Hint("Разрешения и тест уведомлений доступны в настройках.")
+            Hint(Strings.permissionsAndTestNotificationsAreIn)
         }
     }
 }

@@ -5,7 +5,7 @@ import com.bendaai.babysentry.ui.components.caption
 import kotlinx.datetime.*
 import kotlin.test.*
 
-class SharedCommonTest {
+class SharedCommonTest : RussianLocaleTest() {
     private val date = LocalDate.parse("2026-12-20")
     private val a = Child(name = "Миша", birth = "2026-06-20", slot = 0)
     private val b = a.copy(id = uid(), name = "Саша", slot = 1)

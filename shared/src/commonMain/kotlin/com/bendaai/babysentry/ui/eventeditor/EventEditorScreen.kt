@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.eventeditor
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,10 +52,10 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
         food = null
         side = ""
         minutes = ""
-        unit = "мл"
+        unit = VolumeUnit.ML
         all = false
     }
-    Heading(if (old == null) "Добавить запись" else "Изменить запись")
+    Heading(if (old == null) Strings.addEntry else Strings.editEntry)
     Choices(f.children.map { it.name }, f.children.indexOfFirst { it.id == child }) {
         child = f.children[it].id
         all = false
@@ -78,48 +79,48 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             favorite = item in pinned
         }
         if (pinned.isNotEmpty()) {
-            Hint("Избранное · ${c.name}")
+            Hint(Strings.favorites0(c.name))
             Choices(pinned.map { it.caption() }, -1) { apply(pinned[it]) }
         }
         if (recent.isNotEmpty()) {
-            Hint("Недавние · ${c.name}")
+            Hint(Strings.recent0(c.name))
             Choices(recent.map { it.caption() }, -1) { apply(recent[it]) }
         }
     }
     val from = runCatching { start.parse(z, "", old?.start) }.getOrNull()
     val until = runCatching { end.parse(z, "", old?.end) }.getOrNull()
     EventTimeField(
-        "Начало", opened, f, start, when {
-            start.isBlank() -> "Укажите начало"
-            from != null && from > m.now -> "Начало в будущем"
-            from != null && f.today(from).toString() < c.birth -> "Дата до рождения"
+        Strings.start, opened, f, start, when {
+            start.isBlank() -> Strings.enterStartTime
+            from != null && from > m.now -> Strings.startIsInTheFuture
+            from != null && f.today(from).toString() < c.birth -> Strings.beforeBirth
             else -> null
         }
     ) { start = it }
     val startDate = from?.let(f::today) ?: sheet.date
     Reveal(kind in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY)) {
         EventTimeField(
-            "Конец", opened, f, end, when {
-                until != null && until > m.now -> "Конец в будущем"
-                until != null && from != null && until <= from -> "Конец должен быть позже начала"
+            Strings.end, opened, f, end, when {
+                until != null && until > m.now -> Strings.endIsInTheFuture
+                until != null && from != null && until <= from -> Strings.endMustBeAfterStart
                 else -> null
             }, defaultDate = startDate, optional = true
         ) { end = it }
-        if (end.isBlank() && kind != Kind.ACTIVITY && old == null) Hint("Без времени окончания запустится таймер сна.")
+        if (end.isBlank() && kind != Kind.ACTIVITY && old == null) Hint(Strings.withoutAnEndTimeTheSleep)
     }
     Column(Modifier.fillMaxWidth().resizeSmoothly(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (kind) {
             Kind.NIGHT -> {
                 pauses.forEachIndexed { index, p ->
                     EventTimeField(
-                        "Пауза ${index + 1} • начало",
+                        Strings.pause0Start(index + 1),
                         opened,
                         f,
                         p.first,
                         defaultDate = startDate
                     ) { pauses[index] = p.copy(first = it) }
                     EventTimeField(
-                        "Снова спит • время",
+                        Strings.resumeTime,
                         opened,
                         f,
                         p.second,
@@ -127,98 +128,98 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                             ?: startDate,
                         optional = true
                     ) { pauses[index] = p.copy(second = it) }
-                    TextButton({ pauses.removeAt(index) }) { Text("Убрать паузу") }
+                    TextButton({ pauses.removeAt(index) }) { Text(Strings.removePause) }
                 }
-                Action("＋ Пробуждение") { pauses.add("$startDate ${opened.hm(z)}" to "") }
+                Action(Strings.wakeUpLabel) { pauses.add("$startDate ${opened.hm(z)}" to "") }
             }
             Kind.DAY -> Unit
             Kind.DIAPER -> Choices(Diaper.entries.map { it.label }, diaper?.ordinal ?: -1) { diaper = Diaper.entries[it] }
             Kind.GROWTH -> {
-                Hint("Заполните одно или несколько измерений")
+                Hint(Strings.enterOneOrMoreMeasurements)
                 Measurements.labels.forEachIndexed { index, label ->
                     val value = measurements[index]
                     val invalid = value.isNotBlank() && value.trim().replace(',', '.').toDoubleOrNull()
                         ?.let { it.isFinite() && it > 0 } != true
                     Field(label, value, keyboard = KeyboardType.Decimal,
-                        error = if (invalid) "Введите число больше нуля" else null) { measurements[index] = it }
+                        error = if (invalid) Strings.enterANumberAboveZero else null) { measurements[index] = it }
                 }
             }
             Kind.MILESTONE -> {
-                val options = listOf("Первая улыбка", "Первый зуб", "Первые шаги", "Первое слово", "Фото месяца")
+                val options = listOf(Strings.firstSmile, Strings.firstTooth, Strings.firstSteps, Strings.firstWord, Strings.monthlyPhoto)
                 Choices(options, options.indexOf(title)) { title = options[it] }
-                Field("Достижение", title) { title = it }
+                Field(Strings.milestone, title) { title = it }
             }
             Kind.ACTIVITY -> {
-                Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
+                Field(Strings.name, title, error = if (title.isBlank()) Strings.enterAName else null) { title = it }
             }
             Kind.FEED -> {
                 val options = if (all) Food.entries else (c.foods() + listOfNotNull(food)).distinct()
                 Hint(c.diet.label)
                 Choices(options.map { it.label }, options.indexOfFirst { it == food }) { food = options[it] }
-                if (!all) TextButton({ all = true }) { Text("Все варианты") }
+                if (!all) TextButton({ all = true }) { Text(Strings.allOptions) }
                 if (timing != null) {
-                    Text("Таймер · ${timing.total.timerText()}")
-                    Hint("Левая ${timing.left.timerText()} · Правая ${timing.right.timerText()} · последняя ${timing.last.label.lowercase()}")
-                    TextButton({ replaceTimer = true }) { Text("Заменить показания ручным вводом") }
+                    Text(Strings.timer0(timing.total.timerText()))
+                    Hint(Strings.left0Right1Last2(timing.left.timerText(), timing.right.timerText(), timing.last.label.lowercase()))
+                    TextButton({ replaceTimer = true }) { Text(Strings.enterTimeManuallyInstead) }
                 } else if (food == Food.BREAST) {
                     if (old?.nursing != null) {
-                        Hint("Ручная запись заменит показания таймера и разбивку по сторонам.")
-                        TextButton({ replaceTimer = false }) { Text("Вернуть показания таймера") }
+                        Hint(Strings.manualInputReplacesTheTimerAnd)
+                        TextButton({ replaceTimer = false }) { Text(Strings.restoreTimerData) }
                     }
-                    Field("Длительность, мин", minutes, keyboard = KeyboardType.Number,
+                    Field(Strings.durationMin, minutes, keyboard = KeyboardType.Number,
                         error = when {
-                            (minutes.toIntOrNull() ?: 0) <= 0 -> "Введите число больше 0"
-                            from != null && from + minutes.toInt() * 60L > m.now -> "Кормление закончится в будущем. Измените начало."
+                            (minutes.toIntOrNull() ?: 0) <= 0 -> Strings.enterANumberAboveZeroLabel
+                            from != null && from + minutes.toInt() * 60L > m.now -> Strings.feedingWouldEndInTheFuture
                             else -> null
                         }) { minutes = it }
-                    val sides = listOf("", "Левая","Правая","Обе")
-                    Choices(listOf("Не указано") + sides.drop(1),sides.indexOf(side)) { side = sides[it] }
+                    val sides = listOf("", FeedSide.LEFT, FeedSide.RIGHT, FeedSide.BOTH)
+                    Choices(listOf(Strings.notSpecified) + sides.drop(1).map { FeedSide.label(it) },sides.indexOf(side)) { side = sides[it] }
                 } else if (food != null) {
                     if (food !in listOf(Food.MILK,Food.FORMULA)) {
-                        Field("Название", title, error = if (title.isBlank()) "Введите название" else null) { title = it }
-                        Choices(listOf("мл","г"),if (unit == "г") 1 else 0) { unit = if (it == 1) "г" else "мл" }
+                        Field(Strings.name, title, error = if (title.isBlank()) Strings.enterAName else null) { title = it }
+                        Choices(listOf(Strings.milliliters, Strings.grams),if (unit == VolumeUnit.GRAM) 1 else 0) { unit = if (it == 1) VolumeUnit.GRAM else VolumeUnit.ML }
                     }
-                    Field("Количество • необязательно", amount, keyboard = KeyboardType.Decimal,
+                    Field(Strings.amountOptional, amount, keyboard = KeyboardType.Decimal,
                         error = if (amount.isNotBlank() && amount.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)
-                            "Введите число от 0" else null) { amount = it }
+                            Strings.enter0OrMore else null) { amount = it }
                 }
             }
         }
         if (kind == Kind.FEED || kind == Kind.ACTIVITY) {
-            Toggle("Сохранить в избранном · ${c.name}", favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
+            Toggle(Strings.saveToFavorites0(c.name), favorite ?: (old?.favorite() in c.favorites)) { favorite = it }
         }
     }
     if (photoAllowed) {
         photo?.let { JournalPhoto(it) }
         FlowRow {
-            Action(if (photo == null) "Добавить фото" else "Заменить фото") {
+            Action(if (photo == null) Strings.addPhoto else Strings.replacePhoto) {
                 m.pickPhoto { value ->
                     if (value != null && value.isNotBlank()) photo = value
-                    if (value == "") m.error = "Не удалось открыть фото"
+                    if (value == "") m.error = Strings.couldNotOpenPhoto
                 }
             }
-            if (photo != null) TextButton({ photo = null }) { Text("Убрать фото") }
+            if (photo != null) TextButton({ photo = null }) { Text(Strings.removePhoto) }
         }
     } else if (photo != null) {
-        Hint("При сохранении этого типа записи фото будет удалено.")
+        Hint(Strings.savingThisEntryTypeWillRemove)
     }
-    Field(if (photoAllowed) "Наблюдения" else "Заметка", note) { note = it }
-    Action("Сохранить",Modifier.fillMaxWidth(),true) {
+    Field(if (photoAllowed) Strings.observations else Strings.note, note) { note = it }
+    Action(Strings.save,Modifier.fillMaxWidth(),true) {
         val attached = photo.takeIf { photoAllowed }
         m.save(attached?.takeIf { it != originalPhoto }?.let { id to it }) {
-            val a = start.parse(z, "Начало", old?.start)
+            val a = start.parse(z, Strings.start, old?.start)
             val item = food.takeIf { kind == Kind.FEED }
             val finish = when {
                 timing != null -> a + (old.end!! - old.start)
-                item == Food.BREAST -> a + parseMinutes(minutes, "Длительность кормления") * 60L
+                item == Food.BREAST -> a + parseMinutes(minutes, Strings.feedingDuration) * 60L
                 kind !in listOf(Kind.DAY, Kind.NIGHT, Kind.ACTIVITY) || end.isBlank() -> null
-                else -> end.parse(z, "Конец", old?.end)
+                else -> end.parse(z, Strings.end, old?.end)
             }
             fun measurement(index: Int): Double? {
                 val value = measurements[index].trim()
                 if (value.isBlank()) return null
                 return requireNotNull(value.replace(',', '.').toDoubleOrNull()) {
-                    "${Measurements.labels[index]} — введите число"
+                    Strings.numberRequired(Measurements.labels[index])
                 }
             }
             val e = Event(id = id, child = c.id, kind = kind, start = a, end = finish,
@@ -230,12 +231,12 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
                 side = timing?.sides ?: if (item == Food.BREAST) side else "",
                 amount = if (item != null && item != Food.BREAST && amount.isNotBlank())
                     requireNotNull(amount.trim().replace(',', '.').toDoubleOrNull()) {
-                        "Количество — введите число"
+                        Strings.amountEnterANumber
                     } else null,
-                unit = if (item in listOf(Food.MILK, Food.FORMULA)) "мл" else unit,
+                unit = if (item in listOf(Food.MILK, Food.FORMULA)) VolumeUnit.ML else unit,
                 pauses = if (kind != Kind.NIGHT) emptyList() else pauses.mapIndexed { i,p ->
                     val prior = old?.pauses?.getOrNull(i)
-                    Pause(p.first.parse(z, "Пауза ${i + 1} • Начало", prior?.start),p.second.takeIf(String::isNotBlank)?.parse(z, "Пауза ${i + 1} • Конец", prior?.end))
+                    Pause(p.first.parse(z, Strings.pause0StartFormatted(i + 1), prior?.start),p.second.takeIf(String::isNotBlank)?.parse(z, Strings.pause0End(i + 1), prior?.end))
                 })
             val changed = it.change(listOf(e), m.now)
             val updated = if (e.kind !in listOf(Kind.FEED, Kind.ACTIVITY) || favorite == null) changed else {
@@ -250,10 +251,10 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor) {
             )
         }
     }
-    if (old != null) TextButton({ m.remove(old) }) { Text("Удалить запись",color = colors.error) }
+    if (old != null) TextButton({ m.remove(old) }) { Text(Strings.deleteEntry,color = colors.error) }
 }
 
 private fun Favorite.caption() = listOfNotNull(
-    food?.label, title.takeIf { it.isNotBlank() }, amount?.let { "${it.toString().removeSuffix(".0")} $unit" },
-    minutes?.let { "$it мин" }, side.takeIf { it.isNotBlank() },
+    food?.label, title.takeIf { it.isNotBlank() }, amount?.let { "${it.numberText()} ${VolumeUnit.label(unit)}" },
+    minutes?.let { Strings.durationMinutes(it) }, side.takeIf { it.isNotBlank() }?.let(FeedSide::label),
 ).joinToString(" · ")

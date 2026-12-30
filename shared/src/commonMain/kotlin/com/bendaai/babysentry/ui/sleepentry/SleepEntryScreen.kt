@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.sleepentry
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,12 +32,12 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
         }.toMutableStateList()
     }
     val chosen = rows.indices.filter { rows[it].checked && f.active(children[it]) == null }
-    Heading(if (children.size == 1) "Когда начался сон?" else "Когда уснули?")
-    if (children.size > 1) Hint("Отметьте только уснувших")
+    Heading(if (children.size == 1) Strings.whenDidSleepStart else Strings.whenDidTheyFallAsleep)
+    if (children.size > 1) Hint(Strings.selectOnlySleepingChildren)
     children.forEachIndexed { i, c ->
         val r = rows[i]
         if (f.active(c) != null) {
-            Hint("${c.name} уже спит")
+            Hint(Strings.childIsAlreadyAsleep(c.name))
             return@forEachIndexed
         }
         if (children.size > 1) {
@@ -46,11 +47,11 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
             val value =
                 if (r.time.isBlank() && r.date == day.toString()) "" else "${r.date} ${r.time}"
             val issue = when {
-                r.date > day.toString() -> "Дата в будущем"
-                r.date == day.toString() && r.time > m.now.hm(f.zone) -> "Время в будущем"
+                r.date > day.toString() -> Strings.futureDate
+                r.date == day.toString() && r.time > m.now.hm(f.zone) -> Strings.futureTime
                 else -> null
             }
-            EventTimeField("Начало", sheet.opened, f, value, issue) {
+            EventTimeField(Strings.start, sheet.opened, f, value, issue) {
                 val hm = it.substringAfter(' ', "")
                 rows[i] = r.copy(
                     date = it.substringBefore(' '),
@@ -58,13 +59,13 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
                     kind = c.suggested(hm) ?: r.kind
                 )
             }
-            if (r.kind == null) Hint("Выберите тип сна")
-            Choices(listOf("Дневной", "Ночной"), r.kind?.ordinal ?: -1) {
+            if (r.kind == null) Hint(Strings.selectSleepType)
+            Choices(listOf(Strings.napLabel, Strings.nightLabel), r.kind?.ordinal ?: -1) {
                 rows[i] = r.copy(kind = Kind.entries[it])
             }
         }
     }
-    if (chosen.size > 1) Action("Одно время для всех") {
+    if (chosen.size > 1) Action(Strings.sameTimeForEveryone) {
         val first = rows[chosen.first()]
         chosen.drop(1).forEach { i ->
             rows[i] = first.copy(kind = children[i].suggested(first.time) ?: rows[i].kind)
@@ -79,17 +80,17 @@ fun SleepEntryScreen(m: Model, sheet: Sheet.Sleep) {
             ) <= m.now
         }.getOrDefault(false)
     }
-    Action("Сохранить сон", Modifier.fillMaxWidth(), true, ready) {
+    Action(Strings.saveSleep, Modifier.fillMaxWidth(), true, ready) {
         m.save { family ->
             family.change(chosen.map { i ->
                 val r = rows[i]
                 val child = children[i]
-                val date = parseDate(r.date, "${child.name} • Дата сна")
+                val date = parseDate(r.date, Strings.childSleepDate(child.name))
                 val start = family.quickTimes(sheet.opened)
                     .firstOrNull { it.stamp(f.zone) == "$date ${r.time}" }
-                    ?: date.at(r.time, family.zone, "${child.name} • Начало сна")
+                    ?: date.at(r.time, family.zone, Strings.childSleepStart(child.name))
                 val kind =
-                    requireNotNull(r.kind) { "${child.name} • Выберите дневной или ночной сон" }
+                    requireNotNull(r.kind) { Strings.childSelectNapOrNightSleep(child.name) }
                 Event(child = child.id, kind = kind, start = start)
             }, m.now)
         }
@@ -104,14 +105,14 @@ fun SleepActionScreen(m: Model, sheet: Sheet.SleepChange) {
     val initial = if (finishing) event.pauses.first { it.end == null }.start else sheet.opened
     var value by remember(sheet) { mutableStateOf(initial.stamp(zone)) }
     Heading("${m.family.children.first { it.id == event.child }.name} • ${sheet.action.label}")
-    if (finishing) Hint("Текущая пауза будет заменена окончанием сна. По умолчанию выбрано начало паузы.")
-    EventTimeField("Время события", sheet.opened, m.family, value) { value = it }
-    Action("Сохранить", Modifier.fillMaxWidth(), true) {
+    if (finishing) Hint(Strings.thisPauseWillBeReplacedBy)
+    EventTimeField(Strings.eventTime, sheet.opened, m.family, value) { value = it }
+    Action(Strings.save, Modifier.fillMaxWidth(), true) {
         m.save { family ->
             val preset = m.family.quickTimes(sheet.opened).firstOrNull { it.stamp(zone) == value }
             val time = value.parse(
                 zone,
-                "Время события",
+                Strings.eventTime,
                 if (finishing && value == initial.stamp(zone)) initial else preset
             )
             family.change(listOf(sheet.action.applyTo(event, time)), m.now)

@@ -20,7 +20,7 @@ import com.bendaai.babysentry.ui.today.TodayScreen
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
-class FamilySleepCardTest {
+class FamilySleepCardTest : RussianLocaleTest() {
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
 
@@ -31,14 +31,21 @@ class FamilySleepCardTest {
         val date = f.today(timestamp()).shift(-1)
         val now = date.at("13:05", f.zone)
         val children = listOf("Миша", "Саша").mapIndexed { i, name ->
-            Child(name = name, birth = date.shift(-180).toString(), slot = i, awake = 120,
-                bedtime = "21:00", rise = "07:00", adaptive = false, prepare = 15)
+            Child(
+                name = name, birth = date.shift(-180).toString(), slot = i, awake = 120,
+                bedtime = "21:00", rise = "07:00", adaptive = false, prepare = 15
+            )
         }
         val events = children.flatMap { child ->
             val start = date.at("10:25", f.zone) + child.slot * 900L
             val previous = (1..3).map {
                 val at = date.shift(-it).at("13:25", f.zone) + child.slot * 900L
-                Event(child = child.id, kind = Kind.DAY, start = at, end = at + 3600 + child.slot * 1200)
+                Event(
+                    child = child.id,
+                    kind = Kind.DAY,
+                    start = at,
+                    end = at + 3600 + child.slot * 1200
+                )
             }
             previous + Event(child = child.id, kind = Kind.DAY, start = start, end = start + 3600)
         }
@@ -49,27 +56,42 @@ class FamilySleepCardTest {
             MotionProvider(false) {
                 MaterialTheme(colorScheme = Night) {
                     Surface(color = Night.background) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             TodayScreen(model, false)
                         }
                     }
                 }
             }
         }
+
         fun nodes() = scene.semanticsOwners.single().rootSemanticsNode.descendants()
         fun hasText(value: String) = nodes().any { node ->
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { value in it.text }
         }
+
         var time = 0L
         fun settle() = repeat(5) {
             time += 150
             scene.render(time * 1_000_000L).close()
         }
+
         fun tap(label: String) {
-            val card = nodes().single { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
-            scene.sendPointerEvent(PointerEventType.Press, card.boundsInRoot.center, timeMillis = time)
-            scene.sendPointerEvent(PointerEventType.Release, card.boundsInRoot.center, timeMillis = time)
+            val card =
+                nodes().single { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+            scene.sendPointerEvent(
+                PointerEventType.Press,
+                card.boundsInRoot.center,
+                timeMillis = time
+            )
+            scene.sendPointerEvent(
+                PointerEventType.Release,
+                card.boundsInRoot.center,
+                timeMillis = time
+            )
             settle()
         }
         try {
@@ -126,14 +148,18 @@ class FamilySleepCardTest {
             MotionProvider(false) {
                 MaterialTheme(colorScheme = Day) {
                     Surface(color = Day.background) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             SleepStatsScreen(m)
                         }
                     }
                 }
             }
         }
+
         fun checkTotal(minutes: Int) {
             repeat(4) { scene.render().close() }
             val nodes = scene.semanticsOwners.single().rootSemanticsNode.descendants()

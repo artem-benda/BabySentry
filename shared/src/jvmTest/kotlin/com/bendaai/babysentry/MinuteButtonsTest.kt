@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalComposeUiApi::class)
-class MinuteButtonsTest {
+class MinuteButtonsTest : RussianLocaleTest() {
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
 
@@ -31,9 +31,15 @@ class MinuteButtonsTest {
                     val center = field.boundsInRoot.center.y + 4f * scale
                     for (label in listOf("На минуту раньше", "На минуту позже")) {
                         val button = nodes.single {
-                            label in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                            label in it.config.getOrNull(SemanticsProperties.ContentDescription)
+                                .orEmpty()
                         }
-                        assertEquals(center, button.boundsInRoot.center.y, 1f, "$time, $label, $scale")
+                        assertEquals(
+                            center,
+                            button.boundsInRoot.center.y,
+                            1f,
+                            "$time, $label, $scale"
+                        )
                     }
                 } finally {
                     scene.close()

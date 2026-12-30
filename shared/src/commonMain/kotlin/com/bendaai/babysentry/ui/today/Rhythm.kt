@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.today
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -22,12 +23,12 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
     val (start, end) = f.bounds(date)
     var scale by remember { mutableIntStateOf(1) }
     val scroll = rememberScrollState()
-    val zoom = animateFloatAsState(scale.toFloat(), if (LocalMotion.current) tween(330) else snap(), label = "Масштаб")
+    val zoom = animateFloatAsState(scale.toFloat(), if (LocalMotion.current) tween(330) else snap(), label = Strings.zoom)
     Panel {
-        TextButton({ m.tab(Page.DIARY) }) { Heading("Ритм суток ›") }
+        TextButton({ m.tab(Page.DIARY) }) { Heading(Strings.dailyRhythm) }
         Hint(f.periodLabel(date))
         Choices(listOf("1×", "2×", "4×", "8×"), listOf(1, 2, 4, 8).indexOf(scale)) { scale = 1 shl it }
-        Hint("Полоса · сон    ● еда    ◆ занятие    │ сейчас ${m.now.hm(f.zone)}")
+        Hint(Strings.barSleepFoodActivityNow0(m.now.hm(f.zone)))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxOf(maxWidth, 300.dp * LocalDensity.current.fontScale) * zoom.value
             fun position(t: Long) = width * ((t - start).toFloat() / (end - start)).coerceIn(0f, 1f)
@@ -47,14 +48,14 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                     }
                 }
                 if (shared != null && shared.spans.isNotEmpty()) {
-                    Text("Все спали · ${duration(shared.total)}",
+                    Text(Strings.allAsleep0(duration(shared.total)),
                         Modifier.offset { androidx.compose.ui.unit.IntOffset(scroll.value, 0) }, color = colors.primary)
                     Box(Modifier.fillMaxWidth().height(16.dp).background(colors.surfaceVariant, RoundedCornerShape(4.dp))) {
                         for (span in shared.spans) {
                             Box(Modifier.offset(x = position(span.start)).width(position(span.end) - position(span.start))
                                 .fillMaxHeight().background(colors.primary, RoundedCornerShape(4.dp))
                                 .semantics {
-                                    contentDescription = "Общий сон ${span.start.hm(f.zone)} — ${span.end.hm(f.zone)}"
+                                    contentDescription = Strings.sharedSleep01(span.start.hm(f.zone), span.end.hm(f.zone))
                                 })
                         }
                         Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
@@ -96,7 +97,7 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                 }
             }
         }
-        Action("Статистика сна ›") { m.tab(Page.STATS) }
+        Action(Strings.sleepStatsLabel) { m.tab(Page.STATS) }
     }
 }
 

@@ -6,6 +6,7 @@ enum FamilyActivity {
     static var pending: Task<Void, Never>?
 
     static func publish(_ json: String) {
+        FamilyStorage.defaults?.set(UserDefaults.standard.string(forKey: "language"), forKey: "language")
         let data = Data(json.utf8)
         let rows = (try? JSONDecoder().decode([ChildSnapshot].self, from: data)) ?? []
         if rows.isEmpty { FamilyStorage.defaults?.removeObject(forKey: "state") }

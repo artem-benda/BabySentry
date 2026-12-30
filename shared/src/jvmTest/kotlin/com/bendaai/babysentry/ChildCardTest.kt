@@ -19,7 +19,7 @@ import com.bendaai.babysentry.ui.today.TodayScreen
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
-class ChildCardTest {
+class ChildCardTest : RussianLocaleTest() {
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
 
@@ -32,12 +32,19 @@ class ChildCardTest {
                 schedules++
             }
         })
-        val first = Child(name = "Миша", birth = model.family.today(model.now).shift(-180).toString(),
-            slot = 0, compact = true)
+        val first = Child(
+            name = "Миша", birth = model.family.today(model.now).shift(-180).toString(),
+            slot = 0, compact = true
+        )
         val second = first.copy(id = uid(), name = "Саша", slot = 1)
         assertTrue(model.save { f ->
             f.copy(children = listOf(first, second), events = listOf(first, second).map {
-                Event(child = it.id, kind = Kind.DAY, start = model.now - 7200, end = model.now - 3600)
+                Event(
+                    child = it.id,
+                    kind = Kind.DAY,
+                    start = model.now - 7200,
+                    end = model.now - 3600
+                )
             })
         })
         val before = schedules
@@ -45,8 +52,10 @@ class ChildCardTest {
         val scene = ImageComposeScene(390, 600) {
             MaterialTheme(colorScheme = Night) {
                 Surface(color = Night.background) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         TodayScreen(model, false)
                     }
                 }
@@ -59,11 +68,13 @@ class ChildCardTest {
                 scene.render(time * 1_000_000L).close()
             }
         }
+
         fun nodes() = scene.semanticsOwners.single().rootSemanticsNode.descendants()
         fun tapHeader(arrow: Boolean) {
             val header = nodes().single { node ->
                 node.config.getOrNull(SemanticsActions.OnClick)?.label?.endsWith("сводку") == true &&
-                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { "Миша" in it.text }
+                        node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                            .any { "Миша" in it.text }
             }
             val bounds = header.boundsInRoot
             val point = bounds.center.copy(x = if (arrow) bounds.right - 14f else bounds.left + 38f)
@@ -71,6 +82,7 @@ class ChildCardTest {
             scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time + 30)
             settle()
         }
+
         fun totals() = nodes().filter { node ->
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "За сутки" }
         }
@@ -79,7 +91,10 @@ class ChildCardTest {
             assertTrue(totals().isEmpty())
             tapHeader(arrow = true)
             assertEquals(listOf(false, true), model.family.children.map { it.compact })
-            assertTrue(totals().single().boundsInRoot.height > 0, "Сводка за сутки должна быть видна без прокрутки")
+            assertTrue(
+                totals().single().boundsInRoot.height > 0,
+                "Сводка за сутки должна быть видна без прокрутки"
+            )
             tapHeader(arrow = false)
             assertTrue(totals().isEmpty())
             assertTrue(db.load().children.all { it.compact })

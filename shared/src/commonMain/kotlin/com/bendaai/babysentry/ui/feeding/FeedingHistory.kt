@@ -1,5 +1,7 @@
 package com.bendaai.babysentry.ui.feeding
 
+import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.Languages
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,35 +20,48 @@ import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import kotlin.math.round
 
-internal fun Double.shortNumber() = (round(this * 100) / 100).toString().removeSuffix(".0").replace('.', ',')
+internal fun Double.shortNumber() = (round(this * 100) / 100).numberText()
 
 @Composable
 internal fun FeedingHistory(m: Model, child: Child) {
     val f = m.family
     val date = m.feedDate
     val days = m.feedDays
-    val report = remember(m.historyRevision, child.id, date, days) { m.feedReport(child) }
+    val report =
+        remember(Languages.current, m.historyRevision, child.id, date, days) { m.feedReport(child) }
     val total = report.total
     val periods = listOf(1, 7, 30)
-    Heading("История кормлений")
-    Choices(listOf("День", "7 дней", "30 дней"), periods.indexOf(days)) { m.feedDays = periods[it] }
+    Heading(Strings.feedingHistory)
+    Choices(
+        listOf(Strings.day, Strings.period7Days, Strings.period30Days),
+        periods.indexOf(days)
+    ) { m.feedDays = periods[it] }
     DateLine(m, date, f.today(m.now), feeding = child.id) { m.feedDate = it }
-    if (days > 1) Hint("${date.shift(1 - days)} — $date · дни по местному времени семьи")
+    if (days > 1) Hint(Strings.familyLocalPeriod(date.shift(1 - days), date))
     Panel {
         if (total.rows.isEmpty()) {
-            Hint("За этот период нет записей грудного кормления, смеси или сцеженного молока.")
+            Hint(Strings.noBreastfeedingFormulaOrExpressedMilk)
         } else {
             val formulaColor = colors.primary
             val milkColor = if (f.light) Color(0xff6042a2) else Color(0xffbdb0ff)
-            Text("Бутылочки · ${(total.formula + total.milk).shortNumber()} мл", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                Strings.bottles0Ml((total.formula + total.milk).shortNumber()),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("● Смесь · ${total.formula.shortNumber()} мл", color = formulaColor)
-                Text("◆ Молоко · ${total.milk.shortNumber()} мл", color = milkColor)
+                Text(Strings.formula0Ml(total.formula.shortNumber()), color = formulaColor)
+                Text(Strings.milk0Ml(total.milk.shortNumber()), color = milkColor)
             }
-            if (total.missing > 0) Hint("Без объёма · ${total.missing}. Учтены только указанные миллилитры.")
-            Text("Кормлений · ${total.rows.size}    Грудь · " +
-                if (total.nursing in 1..59) "${total.nursing} с" else duration(total.nursing))
-            Hint("Средний интервал от начала до начала · " + (total.averageGap?.let { duration(it) } ?: "—"))
+            if (total.missing > 0) Hint(Strings.missingVolume0OnlyRecordedMl(total.missing))
+            Text(
+                Strings.feeds0Breast(total.rows.size) +
+                        if (total.nursing in 1..59) Strings.durationSeconds(total.nursing) else duration(
+                            total.nursing
+                        )
+            )
+            Hint(Strings.averageStartToStartInterval + (total.averageGap?.let { duration(it) }
+                ?: "—"))
             HorizontalDivider()
             FeedingChart(m, report, formulaColor, milkColor)
         }
@@ -61,10 +76,10 @@ internal fun FeedingHistory(m: Model, child: Child) {
                     Text(f.today(event.start).toString(), fontWeight = FontWeight.SemiBold)
                 }
                 EventLine(child, event, f.zone, m.now) { m.edit(event) }
-                entry.gap?.let { Hint("От предыдущего кормления · ${duration(it)}") }
+                entry.gap?.let { Hint(Strings.sincePreviousFeeding0(duration(it))) }
                 HorizontalDivider()
             }
-            if (rows.size > count) Action("Показать ещё · ${rows.size - count}") { count += 15 }
+            if (rows.size > count) Action(Strings.showMore0(rows.size - count)) { count += 15 }
         }
     }
 }
@@ -74,12 +89,19 @@ private class FeedPoint(val label: String, val values: FeedSummary, val open: ()
 @Composable
 private fun FeedingChart(m: Model, report: FeedReport, formulaColor: Color, milkColor: Color) {
     val daily = report.days.size == 1
-    val labels = listOf("Объём", "Грудь", "Интервал") + if (daily) emptyList() else listOf("Количество")
+    val labels = listOf(
+        Strings.volume,
+        Strings.breast,
+        Strings.interval
+    ) + if (daily) emptyList() else listOf(Strings.count)
     var metric by remember(daily) { mutableIntStateOf(if (report.total.rows.all { it.event.food == Food.BREAST }) 1 else 0) }
     Choices(labels, metric) { metric = it }
     val points = remember(report) {
         if (daily) report.total.rows.map { row ->
-            FeedPoint(row.event.start.hm(m.family.zone), FeedSummary(listOf(row))) { m.edit(row.event) }
+            FeedPoint(
+                row.event.start.hm(m.family.zone),
+                FeedSummary(listOf(row))
+            ) { m.edit(row.event) }
         } else report.days.map { (day, values) ->
             FeedPoint(day.toString().takeLast(5).split("-").reversed().joinToString("."), values) {
                 m.feedDate = day
@@ -87,30 +109,35 @@ private fun FeedingChart(m: Model, report: FeedReport, formulaColor: Color, milk
             }
         }
     }
+
     fun FeedSummary.value(): Double? = when (metric) {
-        0 -> if (rows.any { it.event.amount != null && it.event.unit == "мл" }) formula + milk else null
+        0 -> if (rows.any { it.event.amount != null && it.event.unit == VolumeUnit.ML }) formula + milk else null
         1 -> nursing.takeIf { it > 0 }?.toDouble()
         2 -> averageGap?.toDouble()
         else -> rows.size.takeIf { it > 0 }?.toDouble()
     }
+
     val maximum = points.mapNotNull { it.values.value() }.maxOrNull()?.coerceAtLeast(1.0)
     if (maximum == null) {
-        Hint("Нет данных для этого графика.")
+        Hint(Strings.noDataForThisChart)
         return
     }
     val unit = when (metric) {
-        0 -> "Объём, мл"
-        1 -> "Время у груди, мин"
-        2 -> if (daily) "Интервал, мин" else "Средний интервал, мин"
-        else -> "Число кормлений"
+        0 -> Strings.volumeMl
+        1 -> Strings.timeAtBreastMin
+        2 -> if (daily) Strings.intervalMin else Strings.averageIntervalMin
+        else -> Strings.feedCount
     }
-    Hint(unit + if (daily) " · нажмите на время для правки" else " · нажмите на дату для просмотра дня")
+    Hint(unit + if (daily) Strings.tapTimeToEdit else Strings.tapDateToViewDay)
     val scroll = rememberScrollState()
     LaunchedEffect(report, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
     val progress = revealProgress(report to metric, duration = 420)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxOf(48.dp, (maxWidth - 4.dp * (points.size - 1)) / points.size)
-        Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             points.forEach { point ->
                 val summary = point.values
                 val value = summary.value()
@@ -120,20 +147,37 @@ private fun FeedingChart(m: Model, report: FeedReport, formulaColor: Color, milk
                     else -> value.shortNumber()
                 }
                 val detail = if (metric == 0 && value != null)
-                    "Смесь ${summary.formula.shortNumber()} мл, сцеженное молоко ${summary.milk.shortNumber()} мл" else "$unit · $label"
-                Column(Modifier.widthIn(min = width)
-                    .clickable(onClickLabel = if (daily) "Изменить запись" else "Открыть день", onClick = point.open)
-                    .semantics { contentDescription = "${point.label}, $detail" },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Strings.formula0MlExpressedMilk1(
+                        summary.formula.shortNumber(),
+                        summary.milk.shortNumber()
+                    ) else "$unit · $label"
+                Column(
+                    Modifier.widthIn(min = width)
+                        .clickable(
+                            onClickLabel = if (daily) Strings.editEntry else Strings.openDay,
+                            onClick = point.open
+                        )
+                        .semantics { contentDescription = "${point.label}, $detail" },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(label, fontSize = 12.sp)
-                    Box(Modifier.width(minOf(48.dp, width * 0.65f)).height(108.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(colors.surfaceVariant),
-                        contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier.width(minOf(48.dp, width * 0.65f)).height(108.dp)
+                            .clip(RoundedCornerShape(6.dp)).background(colors.surfaceVariant),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
                         if (value != null && value > 0) {
-                            Column(Modifier.fillMaxWidth().fillMaxHeight((value / maximum).toFloat() * progress.value)) {
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .fillMaxHeight((value / maximum).toFloat() * progress.value)
+                            ) {
                                 fun part(amount: Double) = Modifier.fillMaxWidth()
                                     .weight((amount / value).toFloat().coerceAtLeast(0.0001f))
-                                if (metric == 0 && summary.milk > 0) Box(part(summary.milk).background(milkColor))
+                                if (metric == 0 && summary.milk > 0) Box(
+                                    part(summary.milk).background(
+                                        milkColor
+                                    )
+                                )
                                 val base = if (metric == 0) summary.formula else value
                                 if (base > 0) Box(part(base).background(formulaColor))
                             }

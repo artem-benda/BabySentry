@@ -1,5 +1,8 @@
 package com.bendaai.babysentry.ui.components
 
+import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.AppLanguage
+import com.bendaai.babysentry.Languages
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,10 +33,33 @@ internal fun Family.quickTimes(opened: Long): List<Long> {
     }.filter { it < base }.distinct().sortedDescending()
 }
 
-private val shortMonths =
-    listOf("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+private val shortMonths
+    get() =
+        listOf(
+            Strings.jan,
+            Strings.feb,
+            Strings.mar,
+            Strings.apr,
+            Strings.mayLabel,
+            Strings.jun,
+            Strings.jul,
+            Strings.aug,
+            Strings.sep,
+            Strings.oct,
+            Strings.nov,
+            Strings.dec
+        )
 
 internal fun monthShort(index: Int) = shortMonths[index]
+
+internal fun LocalDate.shortDate(includeYear: Boolean = false): String {
+    val name = monthShort(month.ordinal)
+    return when (Languages.current) {
+        AppLanguage.ZH -> (if (includeYear) "${year}年" else "") + "$name${day}日"
+        AppLanguage.EN -> "$name $day" + if (includeYear) ", $year" else ""
+        else -> "$day $name" + if (includeYear) " $year" else ""
+    }
+}
 
 internal fun Family.timeOptions(opened: Long, date: LocalDate): List<Long> {
     if (date == today(opened)) return quickTimes(opened)
@@ -69,10 +95,10 @@ internal fun EventTimeField(
         return
     }
     val stamp =
-        "${date.day} ${monthShort(date.month.ordinal)}" + if (today.year != date.year) " ${date.year}" else ""
+        date.shortDate(today.year != date.year)
     val day = when (date) {
-        today -> "Сегодня, $stamp"
-        today.shift(-1) -> "Вчера, $stamp"
+        today -> Strings.todayDate(stamp)
+        today.shift(-1) -> Strings.yesterday0(stamp)
         else -> stamp
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -82,15 +108,15 @@ internal fun EventTimeField(
         ) {
             Text(label)
             TextButton({ calendar = true }) { Text("$day ▾") }
-            if (optional) TextButton({ change(""); expanded = false }) { Text("Убрать") }
+            if (optional) TextButton({ change(""); expanded = false }) { Text(Strings.remove) }
         }
         val times = remember(opened, date, family.intervals, family.roundTimes, zone) {
             family.timeOptions(opened, date)
         }
         Choices(times.map { t ->
             when {
-                t == opened -> "Сейчас · ${t.hm(zone)}"
-                family.today(t) != date -> "Вчера · ${t.hm(zone)}"
+                t == opened -> Strings.now0(t.hm(zone))
+                family.today(t) != date -> Strings.yesterday0Formatted(t.hm(zone))
                 else -> t.hm(zone)
             }
         }, times.indexOfFirst { it.stamp(zone) == value }) { change(times[it].stamp(zone)) }
@@ -101,20 +127,24 @@ internal fun EventTimeField(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Action(
                 "−1",
-                Modifier.semantics { contentDescription = "На минуту раньше" }) { step(-60) }
-            Action(hm.ifBlank { "Время" }, Modifier.weight(1f).semantics {
-                contentDescription = "Выбрать время · $label · $hm"
+                Modifier.semantics { contentDescription = Strings.oneMinuteEarlier }) { step(-60) }
+            Action(hm.ifBlank { Strings.time }, Modifier.weight(1f).semantics {
+                contentDescription = Strings.selectTime01(label, hm)
             }) { clock = true }
-            Action("+1", Modifier.semantics { contentDescription = "На минуту позже" }) { step(60) }
+            Action("+1", Modifier.semantics { contentDescription = Strings.oneMinuteLater }) {
+                step(
+                    60
+                )
+            }
             IconButton(
                 { manual = !manual },
-                Modifier.semantics { contentDescription = "Ручной ввод даты и времени" }) {
+                Modifier.semantics { contentDescription = Strings.enterDateAndTimeManually }) {
                 Text("✎")
             }
         }
         if (manual) {
             TemporalField(
-                "Дата и время",
+                Strings.dateAndTime,
                 value,
                 TemporalFormat.DATE_TIME,
                 zone = zone,
@@ -122,7 +152,7 @@ internal fun EventTimeField(
                 change = change
             )
         } else if (error != null || value.isNotBlank() && current == null) {
-            Text(error ?: "Проверьте дату и время", color = colors.error)
+            Text(error ?: Strings.checkDateAndTime, color = colors.error)
         }
     }
     if (calendar) CalendarDialog(minOf(today, date), today, { calendar = false }) {
@@ -141,8 +171,8 @@ internal fun EventTimeField(
                         kotlinx.datetime.LocalTime(state.hour, state.minute).toString().take(5)
                     change("$date $timeText")
                     clock = false
-                }) { Text("Выбрать") }
+                }) { Text(Strings.select) }
             },
-            dismissButton = { TextButton({ clock = false }) { Text("Отмена") } })
+            dismissButton = { TextButton({ clock = false }) { Text(Strings.cancel) } })
     }
 }

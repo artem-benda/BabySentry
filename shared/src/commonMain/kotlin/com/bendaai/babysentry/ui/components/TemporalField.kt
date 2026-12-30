@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.components
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 
@@ -27,7 +29,8 @@ enum class TemporalFormat(private val pattern: String) : VisualTransformation {
     private val positions = pattern.indices.filter { pattern[it] == '#' }
 
     fun format(input: String): String? {
-        val digits = input.filter { it in '0'..'9' }
+        val normalized = input.normalizeDigits()
+        val digits = normalized.filter { it in '0'..'9' }
         if (digits.length > positions.size) return null
         val formatted = buildString {
             digits.forEachIndexed { index, digit ->
@@ -35,7 +38,7 @@ enum class TemporalFormat(private val pattern: String) : VisualTransformation {
                 append(digit)
             }
         }
-        return formatted.takeIf { input == digits || input == formatted }
+        return formatted.takeIf { normalized == digits || normalized == formatted }
     }
 
     override fun filter(text: AnnotatedString): TransformedText {
@@ -72,17 +75,26 @@ fun TemporalField(
         }
     }.exceptionOrNull()?.message?.substringAfter(" — ")
     Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             // Match the space Material reserves above the outline for its floating label.
-            val labelInset = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
+            val labelInset =
+                with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
             val stepButton = Modifier.padding(top = labelInset)
             if (onMinuteStep != null) {
-                Action("−1", stepButton.semantics { contentDescription = "На минуту раньше" }) { onMinuteStep(-1) }
+                Action(
+                    "−1",
+                    stepButton.semantics {
+                        contentDescription = Strings.oneMinuteEarlier
+                    }) { onMinuteStep(-1) }
             }
             OutlinedTextField(
                 value = value.filter { it in '0'..'9' },
                 onValueChange = { format.format(it)?.let(change) },
                 visualTransformation = format,
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
                 isError = issue != null,
@@ -92,15 +104,25 @@ fun TemporalField(
                 label = { Text(label) },
             )
             if (onMinuteStep != null) {
-                Action("+1", stepButton.semantics { contentDescription = "На минуту позже" }) { onMinuteStep(1) }
+                Action(
+                    "+1",
+                    stepButton.semantics {
+                        contentDescription = Strings.oneMinuteLater
+                    }) { onMinuteStep(1) }
             }
         }
         if (onMinuteStep != null && issue != null) {
-            Text(issue, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(
+                issue,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         FlowRow(Modifier.align(if (onMinuteStep == null) Alignment.Start else Alignment.CenterHorizontally)) {
-            if (format != TemporalFormat.TIME) TextButton({ calendar = true }) { Text("Дата") }
-            if (format != TemporalFormat.DATE) TextButton({ clock = true }) { Text("Время") }
+            if (format != TemporalFormat.TIME) TextButton({
+                calendar = true
+            }) { Text(Strings.date) }
+            if (format != TemporalFormat.DATE) TextButton({ clock = true }) { Text(Strings.time) }
         }
     }
     if (calendar || clock) {
@@ -109,20 +131,32 @@ fun TemporalField(
         val time = LocalTime.Formats.ISO.parseOrNull(value.substringAfter(' ')) ?: today.time
         if (calendar) CalendarDialog(minOf(today.date, date), today.date, { calendar = false }) {
             calendar = false
-            change(if (format == TemporalFormat.DATE) it.toString() else "$it ${time.toString().take(5)}")
+            change(
+                if (format == TemporalFormat.DATE) it.toString() else "$it ${
+                    time.toString().take(5)
+                }"
+            )
         }
         if (clock) {
             val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
-            AlertDialog({ clock = false },
-                text = { Box(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
-                    TimePicker(state, layoutType = TimePickerLayoutType.Vertical)
-                } },
-                confirmButton = { TextButton({
-                    val hm = LocalTime(state.hour, state.minute).toString().take(5)
-                    change(if (format == TemporalFormat.TIME) hm else "$date $hm")
-                    clock = false
-                }) { Text("Выбрать") } },
-                dismissButton = { TextButton({ clock = false }) { Text("Отмена") } })
+            AlertDialog(
+                { clock = false },
+                text = {
+                    Box(
+                        Modifier.verticalScroll(rememberScrollState())
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        TimePicker(state, layoutType = TimePickerLayoutType.Vertical)
+                    }
+                },
+                confirmButton = {
+                    TextButton({
+                        val hm = LocalTime(state.hour, state.minute).toString().take(5)
+                        change(if (format == TemporalFormat.TIME) hm else "$date $hm")
+                        clock = false
+                    }) { Text(Strings.select) }
+                },
+                dismissButton = { TextButton({ clock = false }) { Text(Strings.cancel) } })
         }
     }
 }

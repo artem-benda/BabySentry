@@ -5,10 +5,12 @@ import com.bendaai.babysentry.ui.components.*
 import kotlinx.datetime.LocalDate
 import kotlin.test.*
 
-class RegimeTest {
+class RegimeTest : RussianLocaleTest() {
     private val date = LocalDate.parse("2026-12-15")
-    private val a = Child(name = "Миша", birth = "2026-05-01", slot = 0, awake = 120,
-        prepare = 15, bedtime = "20:00", rise = "07:00", reminders = true)
+    private val a = Child(
+        name = "Миша", birth = "2026-05-01", slot = 0, awake = 120,
+        prepare = 15, bedtime = "20:00", rise = "07:00", reminders = true
+    )
     private val f = Family(zoneId = "Europe/Moscow", children = listOf(a))
     private fun at(time: String, days: Int = 0) = date.shift(days).at(time, f.zone)
     private fun nap(start: Long, minutes: Int) =
@@ -17,11 +19,15 @@ class RegimeTest {
     @Test
     fun presetsAreLocalPastClockTimesWithAccurateFiveMinuteMode() {
         val now = at("00:07") + 32
-        assertEquals(listOf("00:07", "00:00", "23:50", "23:40"), f.quickTimes(now).map { it.hm(f.zone) })
+        assertEquals(
+            listOf("00:07", "00:00", "23:50", "23:40"),
+            f.quickTimes(now).map { it.hm(f.zone) })
         assertEquals(at("23:50", -1), f.quickTimes(now)[2])
         assertEquals(at("09:50"), f.quickTimes(at("10:00"))[1])
         val selected = f.copy(intervals = listOf(5, 15, 30), roundTimes = false)
-        assertEquals(listOf("00:07", "00:02", "23:52", "23:37"), selected.quickTimes(now).map { it.hm(f.zone) })
+        assertEquals(
+            listOf("00:07", "00:02", "23:52", "23:37"),
+            selected.quickTimes(now).map { it.hm(f.zone) })
     }
 
     @Test
@@ -55,11 +61,13 @@ class RegimeTest {
     fun secondNapForecastUsesRecentSecondNapsAndLimitsOutliers() {
         val rows = (-7..0).flatMap { day ->
             val start = at("13:00", day)
-            listOf(nap(at("09:00", day), 120), when (day) {
-                0 -> Event(child = a.id, kind = Kind.DAY, start = start)
-                -1 -> nap(start, 360)
-                else -> nap(start, 40)
-            })
+            listOf(
+                nap(at("09:00", day), 120), when (day) {
+                    0 -> Event(child = a.id, kind = Kind.DAY, start = start)
+                    -1 -> nap(start, 360)
+                    else -> nap(start, 40)
+                }
+            )
         }
         val plan = f.copy(events = rows.reversed()).predict(a, at("13:10"))!!
         assertEquals(7, plan.samples)
@@ -68,7 +76,8 @@ class RegimeTest {
 
     @Test
     fun recentDurationsOutweighOlderOnes() {
-        val rows = listOf(-13, -12, -11, -1, -2).map { nap(at("10:00", it), if (it < -10) 100 else 40) }
+        val rows =
+            listOf(-13, -12, -11, -1, -2).map { nap(at("10:00", it), if (it < -10) 100 else 40) }
         val active = Event(child = a.id, kind = Kind.DAY, start = at("10:00"))
         val plan = f.copy(events = rows + active).predict(a, at("10:01"))!!
         assertEquals(at("11:00"), plan.window.end)
@@ -76,8 +85,10 @@ class RegimeTest {
 
     @Test
     fun pausedNightNeverAnnouncesQuietTime() {
-        val row = Event(child = a.id, kind = Kind.NIGHT, start = at("21:00", -1),
-            pauses = listOf(Pause(at("01:00"), at("01:20")), Pause(at("03:00"))))
+        val row = Event(
+            child = a.id, kind = Kind.NIGHT, start = at("21:00", -1),
+            pauses = listOf(Pause(at("01:00"), at("01:20")), Pause(at("03:00")))
+        )
         val now = at("03:30")
         val s = f.copy(events = listOf(row))
         assertNull(s.predict(a, now))
@@ -89,8 +100,10 @@ class RegimeTest {
     @Test
     fun movingBoundarySplitsSleepAndExcludesEmptyConfirmedDays() {
         val now = at("22:00")
-        val s = f.copy(boundary = "19:30", events = listOf(nap(at("19:00"), 60)),
-            confirmed = setOf(f.key(a, date), f.key(a, date.shift(-1))))
+        val s = f.copy(
+            boundary = "19:30", events = listOf(nap(at("19:00"), 60)),
+            confirmed = setOf(f.key(a, date), f.key(a, date.shift(-1)))
+        )
         assertEquals(date, s.reportDate(at("19:29")))
         assertEquals(date.shift(1), s.reportDate(at("19:30")))
         assertEquals(1800L, s.report(a, date, now).day)
@@ -102,10 +115,12 @@ class RegimeTest {
     @Test
     fun trendsAverageAcrossMidnightAndSkipMissingAndUnfinishedDays() {
         val now = at("20:00")
-        val s = f.copy(events = listOf(
-            nap(at("23:50", -2), 420).copy(kind = Kind.NIGHT),
-            nap(at("00:10"), 420).copy(kind = Kind.NIGHT),
-        ))
+        val s = f.copy(
+            events = listOf(
+                nap(at("23:50", -2), 420).copy(kind = Kind.NIGHT),
+                nap(at("00:10"), 420).copy(kind = Kind.NIGHT),
+            )
+        )
         val trends = s.trends(a, (-2..1).map { s.report(a, date.shift(it), now) })
         assertEquals(1, trends.missing)
         assertEquals(2, trends.days)

@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.profiles
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,98 +25,105 @@ fun ProfilesScreen(m: Model, existing: Child?) {
     var count by remember { mutableIntStateOf(1) }
     val start = existing?.slot ?: (0..2).first { slot -> family.children.none { it.slot == slot } }
     Column(Modifier.resizeSmoothly(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading(if (first) "☾ Добро пожаловать" else "Профиль ребёнка")
+        Heading(if (first) Strings.welcome else Strings.childProfile)
         if (first) {
-            Hint("Добавьте детей, чтобы вести общий дневник. Записи останутся на этом устройстве.")
-            Choices(listOf("Один малыш", "Двойня", "Тройня"), count - 1) { count = it + 1 }
+            LanguagePicker(m)
+            Hint(Strings.addChildrenToShareADiary)
+            Choices(listOf(Strings.oneBaby, Strings.twins, Strings.triplets), count - 1) {
+                count = it + 1
+            }
         }
         repeat(count) { index ->
             val slot = start + index
             val c = drafts[slot]
-            Text("${c.symbol} Ребёнок ${slot + 1}", color = c.tint())
-            Field("Имя", c.name) { drafts[slot] = c.copy(name = it) }
+            Text(Strings.childHeading(c.symbol, slot + 1), color = c.tint())
+            Field(Strings.childName, c.name) { drafts[slot] = c.copy(name = it) }
             TemporalField(
-                "Дата рождения • ГГГГ-ММ-ДД", c.birth, TemporalFormat.DATE, zone = family.zone,
-                error = if (c.birth > family.today(m.now).toString()) "Дата в будущем" else null
+                Strings.birthDateYyyyMmDd, c.birth, TemporalFormat.DATE, zone = family.zone,
+                error = if (c.birth > family.today(m.now).toString()) Strings.futureDate else null
             ) { drafts[slot] = c.copy(birth = it) }
             val other = if (index > 0) drafts[0] else family.children.firstOrNull { it.id != c.id }
             if (other != null) TextButton({ drafts[slot] = c.copy(birth = other.birth) }) {
-                Text("Скопировать дату • ${other.name}")
+                Text(Strings.copyDate(other.name))
             }
             if (!first) {
-                Hint("Вскармливание")
+                Hint(Strings.feedingType)
                 Choices(Diet.entries.map { it.label }, c.diet.ordinal) {
                     drafts[slot] = c.copy(diet = Diet.entries[it])
                 }
                 Reveal(c.diet !in listOf(Diet.UNSPECIFIED, Diet.TABLE)) {
-                    Toggle("Введён прикорм", c.solid) { drafts[slot] = c.copy(solid = it) }
+                    Toggle(Strings.startedSolids, c.solid) { drafts[slot] = c.copy(solid = it) }
                 }
-                Toggle("Сравнивать сон с ориентирами", c.compare) {
+                Toggle(Strings.compareSleepWithGuidelines, c.compare) {
                     drafts[slot] = c.copy(compare = it)
                 }
-                Toggle("Напоминать об укладывании", c.reminders) {
+                Toggle(Strings.bedtimeReminders, c.reminders) {
                     drafts[slot] = c.copy(reminders = it)
                 }
-                Hint("Режим для определения типа сна • ЧЧ:ММ")
+                Hint(Strings.scheduleForSleepTypeHhMm)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TemporalField(
-                        "Отбой",
+                        Strings.bedtimeLabel,
                         c.bedtime,
                         TemporalFormat.TIME,
                         Modifier.widthIn(min = 138.dp).weight(1f),
                         zone = family.zone
                     ) { drafts[slot] = c.copy(bedtime = it) }
                     TemporalField(
-                        "Подъём",
+                        Strings.wakeTime,
                         c.rise,
                         TemporalFormat.TIME,
                         Modifier.widthIn(min = 138.dp).weight(1f),
                         zone = family.zone,
-                        error = if (c.rise.isNotBlank() && c.bedtime == c.rise) "Подъём совпадает с отбоем" else null
+                        error = if (c.rise.isNotBlank() && c.bedtime == c.rise) Strings.wakeTimeMatchesBedtime else null
                     ) { drafts[slot] = c.copy(rise = it) }
                 }
-                Toggle("Учитывать историю бодрствования", c.adaptive) {
+                Toggle(Strings.useAwakeTimeHistory, c.adaptive) {
                     drafts[slot] = c.copy(adaptive = it)
                 }
                 Field(
-                    if (c.adaptive) "Запасной интервал, мин" else "Бодрствование, мин",
+                    if (c.adaptive) Strings.fallbackIntervalMin else Strings.awakeTimeMin,
                     awake[slot],
                     keyboard = KeyboardType.Number,
-                    error = if ((awake[slot].toIntOrNull() ?: 0) <= 0) "Введите число больше 0" else null
+                    error = if ((awake[slot].toIntOrNull()
+                            ?: 0) <= 0
+                    ) Strings.enterANumberAboveZeroLabel else null
                 ) {
                     awake[slot] = it
                 }
-                Hint("Окно сна ±15 мин. Для адаптации нужны 3 интервала за 14 дней, для пробуждения — 3 сна того же типа.")
+                Hint(Strings.predictionHelp)
                 Field(
-                    "Подготовка, мин", prepare[slot], keyboard = KeyboardType.Number,
-                    error = if ((prepare[slot].ifBlank { "0" }.toIntOrNull() ?: -1) < 0) "Введите число от 0" else null
+                    Strings.preparationMin, prepare[slot], keyboard = KeyboardType.Number,
+                    error = if ((prepare[slot].ifBlank { "0" }.toIntOrNull()
+                            ?: -1) < 0
+                    ) Strings.enter0OrMore else null
                 ) {
                     prepare[slot] = it
                 }
                 if (family.children.any { it.id != existing?.id }) {
-                    Toggle("Применить режим сна ко всем детям", shareSchedule) {
+                    Toggle(Strings.applySleepScheduleToAllChildren, shareSchedule) {
                         shareSchedule = it
                     }
-                    if (shareSchedule) Hint("Скопируем отбой, подъём, интервалы и адаптацию. Питание и напоминания останутся индивидуальными.")
+                    if (shareSchedule) Hint(Strings.copiesBedtimeWakeTimeIntervalsAnd)
                 }
             }
             HorizontalDivider()
         }
-        if (first) Hint("Питание, режим сна и напоминания можно настроить позже в профиле ребёнка.")
+        if (first) Hint(Strings.setUpFeedingSleepAndReminders)
         Action(
-            if (first) "Начать дневник" else "Сохранить профиль",
+            if (first) Strings.startDiary else Strings.saveProfile,
             Modifier.fillMaxWidth(),
             true
         ) {
             m.save { f ->
                 val updated = drafts.subList(start, start + count).map { child ->
                     val c = child.copy(name = child.name.trim())
-                    val label = c.name.ifBlank { "Ребёнок ${c.slot + 1}" }
+                    val label = c.name.ifBlank { Strings.child0(c.slot + 1) }
                     c.copy(
-                        awake = parseMinutes(awake[c.slot], "$label • Бодрствование"),
+                        awake = parseMinutes(awake[c.slot], Strings.childAwake(label)),
                         prepare = parseMinutes(
                             prepare[c.slot].ifBlank { "0" },
-                            "$label • Подготовка",
+                            Strings.childPreparation(label),
                             allowZero = true
                         ),
                     )

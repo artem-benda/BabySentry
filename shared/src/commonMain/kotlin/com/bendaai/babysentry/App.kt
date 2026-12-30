@@ -10,6 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,7 +42,18 @@ import org.jetbrains.compose.resources.painterResource
 fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
     val db = remember { Database(path) }
     DisposableEffect(db) { onDispose { db.close() } }
-    val m = remember { Model(db, alerts) }
+    val m = remember(db, alerts) {
+        Languages.configure(alerts.systemTag, alerts.languageTag)
+        Model(db, alerts)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val previous = Languages.current
+        Languages.configure(alerts.systemTag, alerts.languageTag)
+        if (previous != Languages.current) {
+            m.refreshAlerts()
+            m.checkAlerts()
+        }
+    }
     DisposableEffect(alerts) {
         alerts.listen(m::respond)
         onDispose { alerts.listen(null) }
@@ -70,6 +85,15 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
 
 @Composable
 internal fun FamilyContent(m: Model) {
+    val direction =
+        if (Languages.current == AppLanguage.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        FamilyScreens(m)
+    }
+}
+
+@Composable
+private fun FamilyScreens(m: Model) {
     val motion = LocalMotion.current
     MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
@@ -160,13 +184,13 @@ internal fun FamilyContent(m: Model) {
                                     )
                                     Row {
                                         change.after.singleOrNull()?.let { event ->
-                                            TextButton({ m.edit(event) }) { Text("Изменить") }
+                                            TextButton({ m.edit(event) }) { Text(Strings.edit) }
                                         }
-                                        TextButton(m::undoLast) { Text("Отменить") }
+                                        TextButton(m::undoLast) { Text(Strings.undo) }
                                         IconButton(
                                             m::dismissChange,
                                             Modifier.semantics {
-                                                contentDescription = "Скрыть сообщение"
+                                                contentDescription = Strings.dismissMessage
                                             }) {
                                             Text("×")
                                         }
@@ -201,7 +225,10 @@ internal fun FamilyContent(m: Model) {
                         Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        TextButton({ close() }, Modifier.align(Alignment.End)) { Text("Закрыть ×") }
+                        TextButton(
+                            { close() },
+                            Modifier.align(Alignment.End)
+                        ) { Text(Strings.closeLabel) }
                         when (sheet) {
                             is Sheet.Quick -> QuickSheet(m, sheet)
                             is Sheet.Profile -> ProfilesScreen(m, sheet.child)
@@ -213,16 +240,16 @@ internal fun FamilyContent(m: Model) {
                 }
             }
             if (dismiss) AlertDialog(
-                { dismiss = false }, title = { Text("Выйти без сохранения?") },
-                confirmButton = { TextButton({ m.sheet = null }) { Text("Выйти") } },
-                dismissButton = { TextButton({ dismiss = false }) { Text("Продолжить ввод") } })
+                { dismiss = false }, title = { Text(Strings.leaveWithoutSaving) },
+                confirmButton = { TextButton({ m.sheet = null }) { Text(Strings.leave) } },
+                dismissButton = { TextButton({ dismiss = false }) { Text(Strings.keepEditing) } })
         }
         m.error?.let { message ->
             AlertDialog(
                 { m.error = null },
-                title = { Text("Проверьте запись") },
+                title = { Text(Strings.checkEntry) },
                 text = { Text(message) },
-                confirmButton = { TextButton({ m.error = null }) { Text("Исправить") } })
+                confirmButton = { TextButton({ m.error = null }) { Text(Strings.correct) } })
         }
     }
 }
@@ -240,7 +267,7 @@ private fun Tabs(m: Model, vertical: Boolean = false) {
                 page == Page.MORE && active !in tabs && active != Page.REPORT
         val tint by animateColorAsState(
             if (selected) colors.primary else colors.onSurfaceVariant,
-            if (LocalMotion.current) tween(180) else snap(), label = "Цвет вкладки"
+            if (LocalMotion.current) tween(180) else snap(), label = Strings.tabColor
         )
         Column(modifier.clickable(role = Role.Tab) { m.tab(page) }
             .semantics { this.selected = selected }
@@ -257,10 +284,10 @@ private fun Tabs(m: Model, vertical: Boolean = false) {
             }
             val short = !vertical && LocalDensity.current.fontScale > 1.15f
             val label = if (short) when (page) {
-                Page.TODAY -> "Дом"
-                Page.FEED -> "Еда"
-                Page.DIARY -> "Лента"
-                Page.STATS -> "Итоги"
+                Page.TODAY -> Strings.home
+                Page.FEED -> Strings.food
+                Page.DIARY -> Strings.log
+                Page.STATS -> Strings.stats
                 else -> page.title
             } else page.title
             Text(

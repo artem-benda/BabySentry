@@ -1,7 +1,11 @@
 package com.bendaai.babysentry.domain.sleep
 
-enum class SleepAction(val label: String) {
-    PAUSE("Пауза"), RESUME("Снова спит"), WAKE("Проснулся"), FINISH("Завершить сон");
+import com.bendaai.babysentry.Strings
+
+enum class SleepAction(private val text: () -> String) {
+    PAUSE({ Strings.pause }), RESUME({ Strings.backAsleep }), WAKE({ Strings.wokeUp }), FINISH({ Strings.endSleep });
+
+    val label: String get() = text()
 
     fun applyTo(event: Event, time: Long): Event = when (this) {
         PAUSE -> event.copy(pauses = event.pauses + Pause(time))

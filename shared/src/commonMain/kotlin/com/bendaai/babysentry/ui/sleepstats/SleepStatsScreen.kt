@@ -1,5 +1,7 @@
 package com.bendaai.babysentry.ui.sleepstats
 
+import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.Languages
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.ui.draw.drawBehind
@@ -20,7 +22,7 @@ import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 
-private val metrics = listOf("Всего за сутки","Дневной сон","Ночной сон","Дневные сны")
+private val metrics get() = listOf(Strings.dailyTotalLabel,Strings.nap,Strings.nightSleep,Strings.napsLabel)
 private fun format(value: Int, metric: Int) = if (metric == 3) "$value" else duration(value * 60L)
 
 @Composable
@@ -33,21 +35,21 @@ fun SleepStatsScreen(m: Model) {
     val history = remember(m.historyRevision, dates) {
         m.period(f.bounds(minOf(previous.first(), dates.first().shift(-3))).first, f.bounds(dates.last()).second)
     }
-    val reports = remember(history, dates, m.now / 60) {
+    val reports = remember(Languages.current, history, dates, m.now / 60) {
         f.children.associateWith { c -> dates.map { history.report(c, it, m.now) } }
     }
     val scroll = rememberScrollState()
     val selection = animateFloatAsState(dates.indexOf(selected).toFloat(),
-        if (LocalMotion.current) tween(225) else snap(), label = "Дата на графике")
+        if (LocalMotion.current) tween(225) else snap(), label = Strings.chartDate)
     LaunchedEffect(m.days) { scroll.scrollTo(scroll.maxValue) }
-    Heading("Статистика сна")
+    Heading(Strings.sleepStats)
     val periods = listOf(1,7,30)
-    Choices(listOf("День","7 дней","30 дней"),periods.indexOf(m.days)) {
+    Choices(listOf(Strings.day,Strings.period7Days,Strings.period30Days),periods.indexOf(m.days)) {
         m.days = periods[it]
         m.selected = m.reportDate
     }
     DateLine(m, m.reportDate,current, report = true) { m.reportDate = it; m.selected = it }
-    ChangingText(f.periodLabel(selected)) { Hint("Выбрано • $it") }
+    ChangingText(f.periodLabel(selected)) { Hint(Strings.selectedPeriod(it)) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 600.dp
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -59,12 +61,12 @@ fun SleepStatsScreen(m: Model) {
                     Hint(r.status)
                     if (c.compare) {
                         val evaluated = rows.count { it.evaluated }
-                        if (evaluated > 0) Hint("В диапазоне ${rows.count { it.within }} из $evaluated")
+                        if (evaluated > 0) Hint(Strings.inRange0Of1(rows.count { it.within }, evaluated))
                         val debt = remember(history, selected, current, c) { history.debt(c, selected, m.now) }
-                        if (debt.isNotEmpty()) Hint("Недобор ${duration(debt.sum())} за ${debt.size} из 3 суток")
+                        if (debt.isNotEmpty()) Hint(Strings.shortBy0Over1Of(duration(debt.sum()), debt.size))
                     }
                     if (r.finished && selected.toString() >= c.birth) {
-                        Action(if (r.confirmed && r.hasSleep) "Проверено" else "Проверить") {
+                        Action(if (r.confirmed && r.hasSleep) Strings.reviewed else Strings.review) {
                             m.selected = selected
                             m.stack.add(Page.REPORT)
                         }
@@ -76,44 +78,44 @@ fun SleepStatsScreen(m: Model) {
     val shared = remember(history, selected, m.now / 60) { history.sharedSleep(selected, m.now) }
     if (shared != null) {
         Panel {
-            Text("Одновременный сон · " + if (shared.missing.isEmpty()) duration(shared.total) else "—",
+            Text(Strings.sharedSleep + if (shared.missing.isEmpty()) duration(shared.total) else "—",
                 color = colors.primary)
             when {
-                shared.missing.isNotEmpty() -> Hint("Нет записей сна · " + shared.missing.joinToString { it.name })
-                shared.spans.isEmpty() -> Hint("За выбранные сутки сны не пересекались")
+                shared.missing.isNotEmpty() -> Hint(Strings.noSleepLoggedLabel + shared.missing.joinToString { it.name })
+                shared.spans.isEmpty() -> Hint(Strings.noOverlappingSleepOnThisDay)
                 else -> Hint(shared.spans.joinToString("  ·  ") { "${it.start.hm(f.zone)}–${it.end.hm(f.zone)}" })
             }
         }
     }
-    Action("Открыть записи за $selected") {
+    Action(Strings.openEntriesFor0(selected)) {
         m.selected = selected
         m.stack.add(Page.REPORT)
     }
     Panel {
-        Heading("Сравнение периодов")
-        Hint("${dates.first()} — ${dates.last()} · предыдущие ${previous.first()} — ${previous.last()}")
-        Hint("Средние за завершённые сутки с записями сна, включая неподтверждённые. Пробуждения — ночные паузы.")
+        Heading(Strings.comparePeriods)
+        Hint(Strings.comparisonDates(dates.first(), dates.last(), previous.first(), previous.last()))
+        Hint(Strings.averagesUseCompleteDaysWithSleep)
         reports.forEach { (c, rows) ->
             val (recent, before) = remember(history, c, dates, current) {
                 history.trends(c, rows) to history.trends(c, previous.map { history.report(c, it, m.now) })
             }
-            Text("${c.symbol} ${c.name} · суток с записями ${recent.days}", color = c.tint())
-            if (recent.missing > 0) Hint("Нет сна в дневнике за ${recent.missing} сут. Проверьте пропуски.")
+            Text(Strings.daysLoggedSummary(c.symbol, c.name, recent.days), color = c.tint())
+            if (recent.missing > 0) Hint(Strings.daysWithNoSleepEntries0(recent.missing))
             if (recent.days > 0) {
                 val delta = before.average?.let { recent.average!! - it }
                 val change = when {
-                    delta == null -> "нет данных для сравнения"
-                    delta == 0L -> "без изменений"
+                    delta == null -> Strings.noComparisonData
+                    delta == 0L -> Strings.unchanged
                     else -> (if (delta > 0) "+" else "−") + duration(kotlin.math.abs(delta))
                 }
-                Text("Сон за сутки · ${duration(recent.average!!)} ($change)")
-                Hint("Отбой · ${recent.bedtime ?: "—"}   /   ранее ${before.bedtime ?: "—"}")
-                Hint("Подъём · ${recent.rise ?: "—"}   /   ранее ${before.rise ?: "—"}")
-                Hint("Пробуждения · ${recent.awakenings}   /   ранее ${if (before.days > 0) before.awakenings else "—"}")
-            } else Hint("Нет завершённых суток с записями сна")
+                Text(Strings.dailySleep01(duration(recent.average!!), change))
+                Hint(Strings.bedtime0Previous1(recent.bedtime ?: "—", before.bedtime ?: "—"))
+                Hint(Strings.wakeTime0Previous1(recent.rise ?: "—", before.rise ?: "—"))
+                Hint(Strings.wakeUps0Previous1(recent.awakenings, if (before.days > 0) before.awakenings else "—"))
+            } else Hint(Strings.noCompleteDays)
         }
     }
-    Hint("Штриховка • неполные данные. Полоса или пунктир • ориентир. Нажмите на дату для подробностей.")
+    Hint(Strings.hatchingIncompleteDataBandOrDashed)
     metrics.forEachIndexed { metric, title ->
         // Charts below the fold start when first scrolled into view, once per period.
         var seen by remember(dates) { mutableStateOf(false) }
@@ -124,7 +126,7 @@ fun SleepStatsScreen(m: Model) {
             val limit = maxOf(listOf(1440f,600f,840f,5f)[metric],
                 reports.values.flatten().maxOfOrNull { it.value(metric) } ?: 0f)
             val line = colors.onSurface
-            if (metric == 0) Hint("Тёмная часть столбца — ночь, светлая — день")
+            if (metric == 0) Hint(Strings.darkBarsNightLightBarsDay)
             if (m.days > 1) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val cell = maxOf(maxWidth/m.days, if (f.children.size == 3) 56.dp else 42.dp)
@@ -141,7 +143,7 @@ fun SleepStatsScreen(m: Model) {
                                         val tint = c.tint()
                                         val ref = reference(r.age,metric)
                                         val text = "${c.name} $date " + if (r.hasSleep)
-                                            format(r.value(metric).toInt(),metric) else "нет записей"
+                                            format(r.value(metric).toInt(),metric) else Strings.noEntries
                                         Canvas(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }) {
                                             val unit = size.height / limit
                                             val growth = barGrowth(progress.value, index, dates.size)
@@ -179,7 +181,7 @@ fun SleepStatsScreen(m: Model) {
                 val r = rows.first { it.date == selected }
                 val ref = reference(r.age,metric)
                 val value = r.value(metric)
-                Text("${c.symbol} ${c.name} · " + if (r.hasSleep) format(value.toInt(),metric) else "Нет записей", color = c.tint())
+                Text("${c.symbol} ${c.name} · " + if (r.hasSleep) format(value.toInt(),metric) else Strings.noEntriesLabel, color = c.tint())
                 if (m.days == 1) {
                     val tint = c.tint()
                     val marker = colors.onSurface
@@ -210,22 +212,22 @@ fun SleepStatsScreen(m: Model) {
                     val range = ref.caption(metric)
                     val compare = when {
                         metric == 0 || !r.hasSleep -> ""
-                        value < ref.low -> " · меньше"
-                        value > ref.high -> " · больше"
-                        else -> " · совпадает"
+                        value < ref.low -> Strings.below
+                        value > ref.high -> Strings.above
+                        else -> Strings.matches
                     }
-                    Hint("Ориентир от ${ref.month} мес. · $range$compare")
+                    Hint(Strings.ageReference(ref.month, range, compare))
                 }
             }
         }
     }
     val uri = LocalUriHandler.current
-    Hint("Источники • распределение сна и число эпизодов приблизительны. Приложение не ставит диагнозов.")
+    Hint(Strings.sourcesSleepDistributionAndCountsAre)
     listOf(
-        "ВОЗ • длительность сна" to "https://iris.who.int/bitstream/handle/10665/382855/WHO-EURO-2025-12067-51839-79447-eng.pdf?sequence=1#page=137",
-        "CHOP • день и ночь" to "https://www.chop.edu/primary-care/infant-sleep",
-        "HSE • дневные сны" to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
-        "HSE • от 6 месяцев" to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"
+        Strings.whoSleepDuration to "https://iris.who.int/bitstream/handle/10665/382855/WHO-EURO-2025-12067-51839-79447-eng.pdf?sequence=1#page=137",
+        Strings.chopDayAndNight to "https://www.chop.edu/primary-care/infant-sleep",
+        Strings.hseNaps to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
+        Strings.hseFrom6Months to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"
     ).forEach { (label,url) -> TextButton({ uri.openUri(url) }) { Text(label) } }
 }
 

@@ -1,5 +1,8 @@
 package com.bendaai.babysentry.navigation
 
+import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.Languages
+import com.bendaai.babysentry.AppLanguage
 import androidx.compose.runtime.*
 import com.bendaai.babysentry.QuickChild
 import com.bendaai.babysentry.quickChildren
@@ -8,10 +11,12 @@ import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.LocalDate
 import kotlin.time.TimeSource
 
-enum class Page(val title: String) {
-    TODAY("Сегодня"), FEED("Питание"), DIARY("Дневник"), STATS("Статистика"), MORE("Ещё"), SETTINGS("Настройки"),
-    PLAN("План дня"), SOLIDS("Прикорм"), DIAPERS("Подгузники"), GROWTH("Рост и развитие"),
-    EXPORT("Отчёты"), REPORT("Записи за сутки")
+enum class Page(private val text: () -> String) {
+    TODAY({ Strings.today }), FEED({ Strings.feeds }), DIARY({ Strings.diary }), STATS({ Strings.statsLabel }), MORE({ Strings.more }), SETTINGS({ Strings.settings }),
+    PLAN({ Strings.dayPlan }), SOLIDS({ Strings.solids }), DIAPERS({ Strings.diapers }), GROWTH({ Strings.growthAndDevelopment }),
+    EXPORT({ Strings.reports }), REPORT({ Strings.dailyEntries });
+
+    val title: String get() = text()
 }
 
 sealed interface Sheet {
@@ -21,20 +26,23 @@ sealed interface Sheet {
     data class SleepChange(val event: Event, val action: SleepAction, val opened: Long = timestamp()) : Sheet
     data class Editor(
         val event: Event?, val child: String?, val kind: Kind, val date: LocalDate,
-        val food: Food? = null, val title: String = "", val unit: String = "мл", val note: String = "",
+        val food: Food? = null, val title: String = "", val unit: String = VolumeUnit.ML, val note: String = "",
     ) : Sheet
 }
 
 enum class AlertAction { SLEEP, SNOOZE, FEED }
 
 interface Alerts {
+    val systemTag: String get() = "en-US"
+    val languageTag: String? get() = null
+    fun saveLanguage(tag: String?) {}
     fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {}
-    fun status(result: (String) -> Unit) = result("Доступны, пока открыто приложение")
+    fun status(result: (String) -> Unit) = result(Strings.desktopNotifications)
     fun test() {}
     fun enable() {}
     fun requestPermission() {}
     fun pickPhoto(result: (String?) -> Unit) { result(null) }
-    fun export(name: String, data: ByteArray, result: (String) -> Unit) { result("Экспорт недоступен") }
+    fun export(name: String, data: ByteArray, result: (String) -> Unit) { result(Strings.exportUnavailable) }
     val widgetsSupported get() = false
     fun publish(family: Family) {}
     fun replace(reminders: List<Reminder>) {}
@@ -54,7 +62,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
     internal var lastChange by mutableStateOf<EntryChange?>(null)
         private set
     private var lastTap: Pair<String, TimeSource.Monotonic.ValueTimeMark>? = null
-    var alertStatus by mutableStateOf("Проверяем разрешение…")
+    var alertStatus by mutableStateOf(Strings.checkingPermission)
     var journalChild by mutableStateOf<String?>(null)
     var diaryKind by mutableStateOf<Kind?>(null)
     var diaryFood by mutableStateOf<Food?>(null)
@@ -85,7 +93,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             lastChange = null
             refreshAlerts()
         } catch (_: Exception) {
-            warning = "Не удалось обновить дневник. Повторим автоматически."
+            warning = Strings.couldNotRefreshDiaryRetryingAutomatically
         }
     }
 
@@ -99,9 +107,16 @@ class Model(private val db: Database, private val alerts: Alerts) {
     fun suggestions(child: String, kind: Kind) = db.suggestions(child, kind)
     fun firstDate() = family.children.mapNotNull { db.firstStart(it.id) }.minOrNull()?.let { family.today(it) }
 
+    fun selectLanguage(language: AppLanguage?) {
+        alerts.saveLanguage(language?.tag)
+        Languages.configure(alerts.systemTag, language?.tag)
+        refreshAlerts()
+        checkAlerts()
+    }
+
     fun checkAlerts() = alerts.status { alertStatus = it }
     fun enableAlerts() {
-        warning = runCatching { alerts.enable() }.exceptionOrNull()?.let { "Откройте настройки уведомлений устройства" }
+        warning = runCatching { alerts.enable() }.exceptionOrNull()?.let { Strings.openDeviceNotificationSettings }
     }
     fun testAlerts() {
         warning = runCatching { alerts.test() }.exceptionOrNull()?.message
@@ -120,7 +135,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
     }
 
     fun wake(event: Event) = quickSave("sleep/${event.child}") {
-        check(it.events.contains(event) && event.end == null && !event.paused) { "Сон уже изменён" }
+        check(it.events.contains(event) && event.end == null && !event.paused) { Strings.sleepAlreadyChanged }
         it.change(listOf(SleepAction.WAKE.applyTo(event, now)), now)
     }
 
@@ -175,21 +190,21 @@ class Model(private val db: Database, private val alerts: Alerts) {
 
     val addLabel: String?
         get() = when (stack.last()) {
-            Page.FEED -> "Добавить кормление"
-            Page.GROWTH -> "Добавить измерение"
-            Page.DIAPERS -> "Записать смену"
-            Page.SOLIDS -> "Новый продукт"
+            Page.FEED -> Strings.addFeeding
+            Page.GROWTH -> Strings.addMeasurement
+            Page.DIAPERS -> Strings.logDiaperChange
+            Page.SOLIDS -> Strings.newFood
             Page.DIARY -> when (diaryKind) {
-                Kind.FEED -> "Добавить кормление"
-                Kind.DIAPER -> "Записать смену"
-                Kind.GROWTH -> "Добавить измерение"
-                Kind.MILESTONE -> "Добавить достижение"
-                Kind.ACTIVITY -> "Добавить занятие"
-                Kind.DAY, Kind.NIGHT -> "Добавить сон"
-                null -> "Добавить запись"
+                Kind.FEED -> Strings.addFeeding
+                Kind.DIAPER -> Strings.logDiaperChange
+                Kind.GROWTH -> Strings.addMeasurement
+                Kind.MILESTONE -> Strings.addMilestone
+                Kind.ACTIVITY -> Strings.addActivity
+                Kind.DAY, Kind.NIGHT -> Strings.addSleep
+                null -> Strings.addEntry
             }
 
-            Page.TODAY, Page.REPORT -> "Добавить запись"
+            Page.TODAY, Page.REPORT -> Strings.addEntry
             else -> null
         }
 
@@ -213,7 +228,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
 
     fun solidEntry(previous: Event? = null) {
         sheet = Sheet.Editor(null, journalChild ?: family.children.firstOrNull()?.id, Kind.FEED,
-            family.today(now), previous?.food ?: Food.PUREE, previous?.title.orEmpty().trim(), previous?.unit ?: "г")
+            family.today(now), previous?.food ?: Food.PUREE, previous?.title.orEmpty().trim(), previous?.unit ?: VolumeUnit.GRAM)
     }
 
     fun edit(
@@ -258,8 +273,8 @@ class Model(private val db: Database, private val alerts: Alerts) {
             }
         }.isFailure
         warning = when {
-            reminderFailure -> "Не удалось обновить уведомления. Проверьте разрешения."
-            widgetFailure -> "Не удалось обновить виджеты."
+            reminderFailure -> Strings.couldNotUpdateNotificationsCheckPermissions
+            widgetFailure -> Strings.couldNotUpdateWidgets
             else -> null
         }
     }
@@ -281,7 +296,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             true
         } catch (e: Exception) {
             error = if (e is IllegalArgumentException || e is IllegalStateException)
-                e.message ?: "Проверьте поля" else "Ошибка сохранения. Проверьте значения и повторите."
+                e.message ?: Strings.checkTheFields else Strings.saveFailedCheckTheValuesAnd
             false
         }
     }
@@ -295,7 +310,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
         }
         if (original != null) {
             check(db.event(original.id) == original) {
-                "Запись изменилась, пока форма была открыта. Закройте форму и откройте запись заново."
+                Strings.entryChangedWhileEditingCloseAnd
             }
         }
         val old = if (original != null && family.events.none { it.id == original.id }) {
@@ -330,7 +345,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             try {
                 alerts.requestPermission()
             } catch (_: Exception) {
-                warning = "Проверьте разрешение на уведомления"
+                warning = Strings.checkNotificationPermission
             }
         }
     }

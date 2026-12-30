@@ -20,17 +20,17 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
         self?.center.getNotificationSettings { settings in
             let status: String
             switch settings.authorizationStatus {
-            case .denied: status = "Уведомления запрещены"
-            case .notDetermined: status = "Разрешение ещё не запрошено"
-            case .provisional: status = "Разрешены тихие уведомления"
-            default: status = "Уведомления разрешены"
+            case .denied: status = FamilyStorage.text("Notifications blocked")
+            case .notDetermined: status = FamilyStorage.text("Permission not requested yet")
+            case .provisional: status = FamilyStorage.text("Quiet notifications allowed")
+            default: status = FamilyStorage.text("Notifications allowed")
             }
             DispatchQueue.main.async { self?.bridge.permissionStatus(message: status) }
         }
     }, sendTest: { [weak self] in
         let content = UNMutableNotificationContent()
         content.title = "BabySentry"
-        content.body = "Тестовое уведомление"
+        content.body = FamilyStorage.text("Test notification")
         content.sound = .default
         self?.center.add(UNNotificationRequest(identifier: "test", content: content, trigger: nil))
     }, update: { [weak self] reminders in
@@ -46,18 +46,22 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
     override init() {
         super.init()
         center.delegate = self
-        let sleep = UNNotificationAction(identifier: "sleep", title: "Уснул", options: .foreground)
-        let snooze = UNNotificationAction(identifier: "snooze", title: "Через 10 минут", options: .foreground)
+    }
+
+    private func configureCategories() {
+        let sleep = UNNotificationAction(identifier: "sleep", title: FamilyStorage.text("Asleep"), options: .foreground)
+        let snooze = UNNotificationAction(identifier: "snooze", title: FamilyStorage.text("In 10 minutes"), options: .foreground)
         center.setNotificationCategories([UNNotificationCategory(identifier: "bedtime",
             actions: [sleep, snooze], intentIdentifiers: [], options: [])])
     }
 
     private func replace(_ reminders: [Reminder]) {
+        configureCategories()
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
         for reminder in reminders {
             let content = UNMutableNotificationContent()
-            content.title = reminder.feeding ? "Напоминание о кормлении" : "Пора готовиться ко сну"
+            content.title = reminder.feeding ? FamilyStorage.text("Feeding reminder") : FamilyStorage.text("Time to get ready for bed")
             content.body = reminder.names
             content.sound = .default
             content.categoryIdentifier = reminder.feeding ? "feeding" : "bedtime"
@@ -104,7 +108,7 @@ struct ComposeView: UIViewControllerRepresentable {
         } catch {
             let controller = UIViewController()
             let label = UILabel()
-            label.text = "Не удалось открыть хранилище"
+            label.text = FamilyStorage.text("Could not open storage")
             label.textAlignment = .center
             controller.view = label
             return controller

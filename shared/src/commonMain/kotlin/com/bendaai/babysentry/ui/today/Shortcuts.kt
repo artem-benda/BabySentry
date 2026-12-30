@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.ui.today
 
+import com.bendaai.babysentry.Strings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,10 +38,10 @@ internal fun ShortcutRow(m: Model, child: Child) {
 @Composable
 internal fun QuickSheet(m: Model, sheet: Sheet.Quick) {
     val child = m.family.children.firstOrNull { it.id == sheet.child } ?: return
-    Heading("${child.name} · ${sheet.shortcut?.label ?: "Добавить запись"}")
+    Heading("${child.name} · ${sheet.shortcut?.label ?: Strings.addEntry}")
     when (sheet.shortcut) {
         Shortcut.DIAPER -> {
-            Hint("Записать смену сейчас")
+            Hint(Strings.logDiaperChangeNow)
             Diaper.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { type ->
@@ -48,13 +49,13 @@ internal fun QuickSheet(m: Model, sheet: Sheet.Quick) {
                     }
                 }
             }
-            Action("Другое время или заметка") { m.edit(child = child.id, kind = Kind.DIAPER) }
+            Action(Strings.otherTimeOrNote) { m.edit(child = child.id, kind = Kind.DIAPER) }
         }
 
         Shortcut.TIMER -> NursingControls(m, child)
         Shortcut.FEED -> {
             if (child.diet == Diet.TABLE) {
-                Action("Добавить блюдо", primary = true) {
+                Action(Strings.addMeal, primary = true) {
                     m.edit(
                         child = child.id,
                         kind = Kind.FEED,
@@ -64,8 +65,8 @@ internal fun QuickSheet(m: Model, sheet: Sheet.Quick) {
             } else {
                 BottleControls(m, child)
             }
-            Action("Грудное кормление") { m.shortcut(child.id, Shortcut.TIMER) }
-            Action("Другой вариант или время") { m.edit(child = child.id, kind = Kind.FEED) }
+            Action(Strings.breastfeedingLabel) { m.shortcut(child.id, Shortcut.TIMER) }
+            Action(Strings.otherTypeOrTime) { m.edit(child = child.id, kind = Kind.FEED) }
         }
 
         else -> {
@@ -76,9 +77,9 @@ internal fun QuickSheet(m: Model, sheet: Sheet.Quick) {
                 Shortcut.entries.forEach { action ->
                     Action(action.label) { m.shortcut(child.id, action) }
                 }
-                Action("Сон") { m.edit(child = child.id, kind = Kind.DAY) }
+                Action(Strings.sleep) { m.edit(child = child.id, kind = Kind.DAY) }
             }
-            TextButton({ m.sheet = Sheet.Profile(child) }) { Text("Профиль и режим") }
+            TextButton({ m.sheet = Sheet.Profile(child) }) { Text(Strings.profileAndRoutine) }
         }
     }
 }

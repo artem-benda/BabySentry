@@ -29,7 +29,7 @@ private struct SleepRows: View {
     var date = Date()
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if rows.isEmpty { Text("BabySentry · Включите виджеты в настройках") }
+            if rows.isEmpty { Text(FamilyStorage.text("BabySentry · Enable widgets in Settings")) }
             ForEach(rows) { row in
                 HStack(spacing: 5) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -47,10 +47,10 @@ private struct SleepRows: View {
                     }
                     Spacer(minLength: 0)
                     if row.action == "choose" {
-                        Button("День", intent: ChangeSleepIntent(row, "day"))
-                        Button("Ночь", intent: ChangeSleepIntent(row, "night"))
+                        Button(FamilyStorage.text("Day"), intent: ChangeSleepIntent(row, "day"))
+                        Button(FamilyStorage.text("Night"), intent: ChangeSleepIntent(row, "night"))
                     } else {
-                        Button(row.action == "wake" ? "Проснулся" : row.action == "resume" ? "Снова спит" : "Уснул",
+                        Button(row.action == "wake" ? FamilyStorage.text("Woke up") : row.action == "resume" ? FamilyStorage.text("Back asleep") : FamilyStorage.text("Asleep"),
                                intent: ChangeSleepIntent(row, row.action))
                     }
                 }
@@ -58,6 +58,7 @@ private struct SleepRows: View {
             }
         }
         .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
+        .environment(\.layoutDirection, FamilyStorage.language == "ar" ? .rightToLeft : .leftToRight)
     }
 }
 
@@ -66,8 +67,8 @@ private struct SleepWidget: Widget {
         StaticConfiguration(kind: "FamilySleep", provider: FamilyProvider()) { entry in
             SleepRows(rows: entry.rows, date: entry.date).containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("Режим детей")
-        .description("Таймеры, прогноз и управление сном")
+        .configurationDisplayName(Text(FamilyStorage.text("Baby routines")))
+        .description(Text(FamilyStorage.text("Sleep timers, predictions and controls")))
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -87,7 +88,7 @@ private struct SleepLiveActivity: Widget {
                 if let start = context.state.children.first?.since {
                     Text(Date(timeIntervalSince1970: TimeInterval(start)), style: .timer)
                         .monospacedDigit().frame(maxWidth: 64)
-                } else { Text("Сон") }
+                } else { Text(FamilyStorage.text("Sleep")) }
             } minimal: {
                 Image(systemName: "moon.fill")
             }

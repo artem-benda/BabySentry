@@ -24,7 +24,19 @@ private const val FEED_CHANNEL = "feeding"
 private const val CHANNEL = "bedtime"
 private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
+private val Context.preferencesForLanguage get() = getSharedPreferences("interface", Context.MODE_PRIVATE)
+
+internal fun Context.initializeLanguage() {
+    Languages.configure(resources.configuration.locales[0].toLanguageTag(), preferencesForLanguage.getString("language", null))
+}
+
 class MainActivity : ComponentActivity(), Alerts {
+    override val systemTag get() = resources.configuration.locales[0].toLanguageTag()
+    override val languageTag get() = preferencesForLanguage.getString("language", null)
+    override fun saveLanguage(tag: String?) {
+        preferencesForLanguage.edit().putString("language", tag).apply()
+    }
+
     private var handler: ((List<String>, AlertAction) -> Unit)? = null
 
     private var photoResult: ((String?) -> Unit)? = null
@@ -58,9 +70,9 @@ class MainActivity : ComponentActivity(), Alerts {
         val (bytes, callback) = pendingFile ?: return@registerForActivityResult
         pendingFile = null
         val uri = response.data?.data
-        if (response.resultCode != RESULT_OK || uri == null) callback("Отменено") else thread {
+        if (response.resultCode != RESULT_OK || uri == null) callback(Strings.canceled) else thread {
             val saved = runCatching { checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) } }
-            runOnUiThread { callback(if (saved.isSuccess) "Файл сохранён" else "Ошибка записи файла") }
+            runOnUiThread { callback(if (saved.isSuccess) Strings.fileSaved else Strings.couldNotWriteFile) }
         }
     }
 
@@ -112,22 +124,22 @@ class MainActivity : ComponentActivity(), Alerts {
     override fun status(result: (String) -> Unit) {
         val manager = getSystemService(NotificationManager::class.java)
         result(when {
-            !manager.areNotificationsEnabled() -> "Уведомления запрещены системой"
+            !manager.areNotificationsEnabled() -> Strings.systemNotificationsBlocked
             manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
-                "Канал «Укладывание» отключён"
+                Strings.bedtimeChannelDisabled
             manager.getNotificationChannel(FEED_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
-                "Канал «Кормление» отключён"
-            else -> "Уведомления разрешены"
+                Strings.feedingChannelDisabled
+            else -> Strings.notificationsAllowed
         })
     }
 
     override fun test() {
         val manager = getSystemService(NotificationManager::class.java)
         check(manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {
-            "Разрешите уведомления в настройках Android"
+            Strings.allowNotificationsInAndroidSettings
         }
         manager.notify(10, Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_sleep)
-            .setContentTitle("BabySentry").setContentText("Тестовое уведомление").setAutoCancel(true).build())
+            .setContentTitle("BabySentry").setContentText(Strings.testNotification).setAutoCancel(true).build())
     }
 
     override fun listen(handler: ((List<String>, AlertAction) -> Unit)?) {
@@ -155,6 +167,7 @@ class MainActivity : ComponentActivity(), Alerts {
 
 class RestoreReminders : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        context.initializeLanguage()
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val file = context.getDatabasePath("family.db")
         if (!file.exists()) return
@@ -170,7 +183,7 @@ class RestoreReminders : BroadcastReceiver() {
                     db.close()
                 }
             } catch (error: Exception) {
-                android.util.Log.e("BabySentry", "Не удалось восстановить напоминания", error)
+                android.util.Log.e("BabySentry", Strings.restoreFailed, error)
             } finally {
                 pending.finish()
             }
@@ -181,8 +194,8 @@ class RestoreReminders : BroadcastReceiver() {
 internal fun Context.scheduleAlarms(reminders: List<Reminder>) {
     val alarms = getSystemService(AlarmManager::class.java)
     val notifications = getSystemService(NotificationManager::class.java)
-    notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Укладывание",NotificationManager.IMPORTANCE_DEFAULT))
-    notifications.createNotificationChannel(NotificationChannel(FEED_CHANNEL, "Кормление", NotificationManager.IMPORTANCE_DEFAULT))
+    notifications.createNotificationChannel(NotificationChannel(CHANNEL,Strings.bedtime,NotificationManager.IMPORTANCE_DEFAULT))
+    notifications.createNotificationChannel(NotificationChannel(FEED_CHANNEL, Strings.feeding, NotificationManager.IMPORTANCE_DEFAULT))
     // At most one sleep and one feeding reminder per child.
     for (index in 0..5) {
         val reminder = reminders.getOrNull(index)
@@ -201,6 +214,7 @@ internal fun Context.scheduleAlarms(reminders: List<Reminder>) {
 
 class BedtimeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        context.initializeLanguage()
         val index = intent.getIntExtra("index",0)
         val ids = intent.getStringArrayListExtra("children") ?: return
         fun open(action: String) = PendingIntent.getActivity(context,index,
@@ -212,13 +226,13 @@ class BedtimeReceiver : BroadcastReceiver() {
         val feeding = intent.getBooleanExtra("feeding", false)
         val notification = Notification.Builder(context, if (feeding) FEED_CHANNEL else CHANNEL)
             .setSmallIcon(R.drawable.ic_sleep)
-            .setContentTitle(if (feeding) "Напоминание о кормлении" else "Пора готовиться ко сну")
+            .setContentTitle(if (feeding) Strings.feedingReminder else Strings.timeToGetReadyForBed)
             .setContentText(intent.getStringExtra("names"))
             .setAutoCancel(true)
             .setContentIntent(open(if (feeding) "feed" else "sleep"))
         if (!feeding) {
-            notification.addAction(Notification.Action.Builder(null, "Уснул", open("sleep")).build())
-                .addAction(Notification.Action.Builder(null, "Через 10 минут", open("snooze")).build())
+            notification.addAction(Notification.Action.Builder(null, Strings.asleep, open("sleep")).build())
+                .addAction(Notification.Action.Builder(null, Strings.in10Minutes, open("snooze")).build())
         }
         manager.notify(index, notification.build())
     }

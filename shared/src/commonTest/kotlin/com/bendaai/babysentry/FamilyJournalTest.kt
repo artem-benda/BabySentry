@@ -4,21 +4,25 @@ import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.LocalDate
 import kotlin.test.*
 
-class FamilyJournalTest {
+class FamilyJournalTest : RussianLocaleTest() {
     private val date = LocalDate(2026, 12, 12)
-    private val a = Child(name = "Миша", slot = 0, birth = "2026-01-01", awake = 120, adaptive = false,
-        bedtime = "20:30", rise = "07:00")
+    private val a = Child(
+        name = "Миша", slot = 0, birth = "2026-01-01", awake = 120, adaptive = false,
+        bedtime = "20:30", rise = "07:00"
+    )
     private val b = a.copy(id = uid(), name = "Саша", slot = 1)
     private val f = Family(zoneId = "Europe/Moscow", children = listOf(a, b))
     private fun at(time: String, day: Int = 0) = date.shift(day).at(time, f.zone)
-    private fun event(kind: Kind, time: String, day: Int = 0) = Event(child = a.id, kind = kind, start = at(time, day))
+    private fun event(kind: Kind, time: String, day: Int = 0) =
+        Event(child = a.id, kind = kind, start = at(time, day))
 
     @Test
     fun planUsesActualWakeAndRecalculatesAfterActiveNapWithoutSavingPredictions() {
         val history = (1..4).map { event(Kind.DAY, "09:00", -it).copy(end = at("09:55", -it)) }
         val night = event(Kind.NIGHT, "20:30", -1).copy(end = at("07:15"))
         val family = f.copy(events = history + night)
-        fun naps(f: Family, now: Long) = f.dayPlan(now).filter { !it.actual && it.child == a && "Дневной" in it.label }
+        fun naps(f: Family, now: Long) =
+            f.dayPlan(now).filter { !it.actual && it.child == a && "Дневной" in it.label }
         assertEquals(at("09:15"), naps(family, at("08:00")).first().time)
         val active = event(Kind.DAY, "09:40")
         val sleeping = family.change(listOf(active), at("10:00"))
@@ -32,7 +36,12 @@ class FamilyJournalTest {
     @Test
     fun routineWalkAndMilkFeedUseOnlyOwnHistory() {
         val history = (1..3).map { event(Kind.ACTIVITY, "16:00", -it).copy(title = "Прогулка") }
-        val feeds = listOf("07:00", "09:00", "11:00", "13:00").map { event(Kind.FEED, it).copy(food = Food.MILK) }
+        val feeds = listOf("07:00", "09:00", "11:00", "13:00").map {
+            event(
+                Kind.FEED,
+                it
+            ).copy(food = Food.MILK)
+        }
         val plan = f.copy(events = history + feeds).dayPlan(at("13:15")).filterNot { it.actual }
         assertTrue(plan.any { it.label == "Прогулка" && it.time == at("16:00") })
         assertTrue(plan.any { it.label == "Кормление" && it.time == at("15:00") })
@@ -41,8 +50,14 @@ class FamilyJournalTest {
 
     @Test
     fun productHistoryOrdersFirstTasteAndSkipsDrinks() {
-        val first = event(Kind.FEED, "10:00", -1).copy(food = Food.PUREE, title = "Тыква", amount = 5.0, unit = "г")
-        val repeat = first.copy(id = uid(), title = " тыква ", start = at("10:10"), food = Food.MEAL)
+        val first = event(Kind.FEED, "10:00", -1).copy(
+            food = Food.PUREE,
+            title = "Тыква",
+            amount = 5.0,
+            unit = "г"
+        )
+        val repeat =
+            first.copy(id = uid(), title = " тыква ", start = at("10:10"), food = Food.MEAL)
         val drink = first.copy(id = uid(), food = Food.DRINK)
         assertEquals(listOf(first, repeat), listOf(repeat, drink, first).products().single())
     }
@@ -52,14 +67,23 @@ class FamilyJournalTest {
         val growth = event(Kind.GROWTH, "12:00")
         for (weight in listOf(null, 0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
             assertFailsWith<IllegalArgumentException> {
-                f.change(listOf(growth.copy(measurements = Measurements(weight, null, null))), at("13:00"))
+                f.change(
+                    listOf(growth.copy(measurements = Measurements(weight, null, null))),
+                    at("13:00")
+                )
             }
         }
         for (kind in listOf(Kind.DIAPER, Kind.MILESTONE)) {
-            assertFailsWith<IllegalArgumentException> { f.change(listOf(event(kind, "12:00")), at("13:00")) }
+            assertFailsWith<IllegalArgumentException> {
+                f.change(
+                    listOf(event(kind, "12:00")),
+                    at("13:00")
+                )
+            }
         }
-        val changed = f.change(Diaper.entries.map { event(Kind.DIAPER, "12:00").copy(diaper = it) } +
-            growth.copy(measurements = Measurements(null, 71.5, null)), at("13:00"))
+        val changed =
+            f.change(Diaper.entries.map { event(Kind.DIAPER, "12:00").copy(diaper = it) } +
+                    growth.copy(measurements = Measurements(null, 71.5, null)), at("13:00"))
         assertEquals(5, changed.events.size)
     }
 
@@ -134,10 +158,22 @@ class FamilyJournalTest {
 
     @Test
     fun reportScopesChildrenAndClipsSleepAndPauseAtCalendarBoundary() {
-        val night = event(Kind.NIGHT, "22:30", -1).copy(end = at("06:00"),
-            pauses = listOf(Pause(at("23:55", -1), at("00:15"))))
-        val feed = event(Kind.FEED, "07:00").copy(food = Food.FORMULA, amount = 90.0, note = "Заметка \"раз\";\nещё")
-        val family = f.copy(events = listOf(feed, night, feed.copy(id = uid(), child = b.id, note = "секрет")))
+        val night = event(Kind.NIGHT, "22:30", -1).copy(
+            end = at("06:00"),
+            pauses = listOf(Pause(at("23:55", -1), at("00:15")))
+        )
+        val feed = event(Kind.FEED, "07:00").copy(
+            food = Food.FORMULA,
+            amount = 90.0,
+            note = "Заметка \"раз\";\nещё"
+        )
+        val family = f.copy(
+            events = listOf(
+                feed,
+                night,
+                feed.copy(id = uid(), child = b.id, note = "секрет")
+            )
+        )
         val report = family.familyReport(date, date, a.id, Scope.ALL, at("12:00"))
         assertEquals(2, report.lines.size)
         assertEquals(20700L, report.lines.first().seconds)

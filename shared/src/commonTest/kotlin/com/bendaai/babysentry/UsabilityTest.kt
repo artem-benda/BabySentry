@@ -7,7 +7,7 @@ import com.bendaai.babysentry.ui.today.recommendation
 import kotlinx.datetime.LocalDate
 import kotlin.test.*
 
-class UsabilityTest {
+class UsabilityTest : RussianLocaleTest() {
     @Test
     fun historicalButtonsOnlyChangeClockEvenIfPresetCrossedMidnight() {
         val family = Family(zoneId = "Europe/Moscow")

@@ -1,5 +1,7 @@
 package com.bendaai.babysentry.domain.sleep
 
+import com.bendaai.babysentry.Strings
+
 internal val Child.awakeMinutes get() = awake.takeIf { it > 0 } ?: 135
 
 internal data class SleepWindow(val start: Long, val end: Long, val waking: Boolean) {
@@ -15,12 +17,13 @@ internal data class Prediction(
     val target: Long? = null,
     val expectedWake: Long? = null,
 ) {
-    val confidence get() = when {
-        samples == 0 -> "по настройкам"
-        samples >= 7 && spread <= 1800 -> "высокая"
-        samples >= 4 && spread <= 3600 -> "средняя"
-        else -> "низкая"
-    }
+    val confidence
+        get() = when {
+            samples == 0 -> Strings.fromSettings
+            samples >= 7 && spread <= 1800 -> Strings.high
+            samples >= 4 && spread <= 3600 -> Strings.medium
+            else -> Strings.low
+        }
 }
 
 private data class Sample(val seconds: Long, val ageDays: Int)
@@ -39,6 +42,7 @@ private class Estimate(samples: List<Sample>) {
         }
         return sorted.last().seconds
     }
+
     val middle = quantile(.5)
     val low = quantile(.25).coerceAtLeast(middle / 2)
     val high = quantile(.75).coerceAtMost(middle * 3 / 2)
@@ -66,7 +70,7 @@ private fun Family.wakePrediction(
     if (samples.size < 3) return null
     val estimate = Estimate(samples)
     val offset = start + pausedSeconds
-    val source = if (useOrdinal) "Дневной сон №${index + 1}" else kind.label
+    val source = if (useOrdinal) Strings.nap0(index + 1) else kind.label
     return Prediction(
         SleepWindow(offset + estimate.low, offset + estimate.high, waking = true),
         source, estimate.count, estimate.high - estimate.low,
@@ -93,7 +97,12 @@ internal fun Family.projectedKind(child: Child, start: Long): Kind? =
 
 internal fun Family.projectedWake(child: Child, start: Long, napIndex: Int? = null): Long? {
     val kind = projectedKind(child, start) ?: return null
-    return wakePrediction(start, kind, sleepHistory(child, start), napIndex = napIndex)?.expectedWake
+    return wakePrediction(
+        start,
+        kind,
+        sleepHistory(child, start),
+        napIndex = napIndex
+    )?.expectedWake
 }
 
 private fun gapEstimate(child: Child, anchor: Long, history: List<Event>): Estimate? {
@@ -114,7 +123,11 @@ internal fun Family.predict(child: Child, now: Long): Prediction? {
     val history = sleepHistory(child, anchor)
     if (sleep != null) {
         if (sleep.paused) return null
-        return wakePrediction(sleep.start, sleep.kind, history, sleep.pauses.sumOf { (it.end ?: it.start) - it.start })
+        return wakePrediction(
+            sleep.start,
+            sleep.kind,
+            history,
+            sleep.pauses.sumOf { (it.end ?: it.start) - it.start })
     }
 
     val woke = last(child)
@@ -124,15 +137,18 @@ internal fun Family.predict(child: Child, now: Long): Prediction? {
     val bed = child.bedtime.takeIf { it.isNotBlank() }?.let {
         val date = today(now)
         val tonight = edge(date, it)
-        if (tonight + 900 < now || tonight <= (woke ?: Long.MIN_VALUE)) edge(date.shift(1), it) else tonight
+        if (tonight + 900 < now || tonight <= (woke ?: Long.MIN_VALUE)) edge(
+            date.shift(1),
+            it
+        ) else tonight
     }
     val bedtime = bed != null && (nap == null || bed <= nap || nap + 900 < now)
     val target = if (bedtime) bed!! else nap ?: return null
     val used = estimate.takeUnless { bedtime }
     val source = when {
-        bedtime -> "Отбой по режиму"
-        used != null -> "Бодрствование · ${duration(interval)}"
-        else -> "Интервал профиля · ${duration(interval)}"
+        bedtime -> Strings.scheduledBedtime
+        used != null -> Strings.awakeTime0(duration(interval))
+        else -> Strings.profileInterval0(duration(interval))
     }
     val snooze = snoozed[child.id]?.takeIf { it > now }
     return Prediction(
@@ -158,7 +174,10 @@ private fun Family.sleepReminders(now: Long): List<Reminder> = children.mapNotNu
     val at = predict(child, now)?.prepareAt ?: return@mapNotNull null
     if (at > now) at to child else null
 }.groupBy({ it.first / 60 }, { it }).map { (_, group) ->
-    Reminder(group.minOf { it.first }, group.map { it.second.id }, group.joinToString { it.second.name })
+    Reminder(
+        group.minOf { it.first },
+        group.map { it.second.id },
+        group.joinToString { it.second.name })
 }
 
 internal data class Banner(val title: String, val detail: String)
@@ -172,15 +191,23 @@ internal fun Family.banner(now: Long, predictions: Map<Child, Prediction?>): Ban
     val earliest = upcoming.minOfOrNull { it.second / 60 }
     if (earliest != null) {
         val group = upcoming.filter { it.second / 60 == earliest }.joinToString { it.first.name }
-        val time = if (earliest <= now / 60) "сейчас" else (earliest * 60).hm(zone)
-        return Banner("Подготовка · $time", group + if (paused.isEmpty()) "" else "\nПауза · $paused")
+        val time = if (earliest <= now / 60) Strings.now else (earliest * 60).hm(zone)
+        return Banner(
+            Strings.prepareAt(time),
+            group + if (paused.isEmpty()) "" else Strings.pauseLine(paused)
+        )
     }
-    if (paused.isNotEmpty()) return Banner("Ночная пауза", paused)
-    val wake = predictions.values.mapNotNull { it?.window }.filter { it.waking && it.pending(now) }.minByOrNull { it.start }
+    if (paused.isNotEmpty()) return Banner(Strings.nightPause, paused)
+    val wake = predictions.values.mapNotNull { it?.window }.filter { it.waking && it.pending(now) }
+        .minByOrNull { it.start }
     if (wake != null) {
-        val names = predictions.filterValues { it?.window?.start?.div(60) == wake.start / 60 }.keys.joinToString { it.name }
-        return Banner("Пробуждение", "$names · ${wake.start.hm(zone)}–${wake.end.hm(zone)}")
+        val names =
+            predictions.filterValues { it?.window?.start?.div(60) == wake.start / 60 }.keys.joinToString { it.name }
+        return Banner(Strings.wakeUp, "$names · ${wake.start.hm(zone)}–${wake.end.hm(zone)}")
     }
-    if (children.all { active(it) != null }) return Banner("Тихий час", "Все малыши спят")
-    return Banner("Режим семьи", "Настроить напоминания ›")
+    if (children.all { active(it) != null }) return Banner(
+        Strings.quietTime,
+        Strings.allChildrenAreSleeping
+    )
+    return Banner(Strings.familyRoutine, Strings.setReminders)
 }

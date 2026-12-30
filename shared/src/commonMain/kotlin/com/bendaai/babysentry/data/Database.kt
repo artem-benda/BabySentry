@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.data
 
+import com.bendaai.babysentry.Strings
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
@@ -16,20 +17,24 @@ class Database(path: String) {
         db.execSQL("PRAGMA busy_timeout=1000")
         db.execSQL("PRAGMA secure_delete=ON")
         val version = query("PRAGMA user_version") { it.step(); it.getLong(0) }
-        check(version in 0L..4L) { "Неизвестная версия дневника" }
+        check(version in 0L..4L) { Strings.unknownLogVersion }
         if (version < 3) {
             db.execSQL("BEGIN IMMEDIATE")
             try {
                 if (version == 0L) {
                     db.execSQL("CREATE TABLE family (id INTEGER PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL)")
-                    db.execSQL("""CREATE TABLE events (
+                    db.execSQL(
+                        """CREATE TABLE events (
                         id TEXT PRIMARY KEY, child TEXT, start INTEGER, payload TEXT,
-                        version INTEGER, modified INTEGER, author TEXT, deleted INTEGER)""")
+                        version INTEGER, modified INTEGER, author TEXT, deleted INTEGER)"""
+                    )
                     db.execSQL("CREATE INDEX byChild ON events(child,start)")
                 }
-                if (version < 2) db.execSQL("""CREATE TABLE confirmations (
+                if (version < 2) db.execSQL(
+                    """CREATE TABLE confirmations (
                     child TEXT NOT NULL, date TEXT NOT NULL, start INTEGER NOT NULL,
-                    end INTEGER NOT NULL, confirmedAt INTEGER NOT NULL, PRIMARY KEY(child,date))""")
+                    end INTEGER NOT NULL, confirmedAt INTEGER NOT NULL, PRIMARY KEY(child,date))"""
+                )
                 if (version == 1L) {
                     val family = metadata()
                     family.confirmed.forEach { confirm(family, it, timestamp()) }
@@ -39,11 +44,15 @@ class Database(path: String) {
                     }
                 }
                 // Tombstones have an empty payload. Only index live events.
-                db.execSQL("""ALTER TABLE events ADD COLUMN kind TEXT GENERATED ALWAYS AS
-                    (CASE WHEN deleted=0 THEN json_extract(payload,'$.kind') END) VIRTUAL""")
-                db.execSQL("""ALTER TABLE events ADD COLUMN finish INTEGER GENERATED ALWAYS AS
+                db.execSQL(
+                    """ALTER TABLE events ADD COLUMN kind TEXT GENERATED ALWAYS AS
+                    (CASE WHEN deleted=0 THEN json_extract(payload,'$.kind') END) VIRTUAL"""
+                )
+                db.execSQL(
+                    """ALTER TABLE events ADD COLUMN finish INTEGER GENERATED ALWAYS AS
                     (CASE WHEN deleted=0 THEN COALESCE(json_extract(payload,'$.end'),
-                    CASE WHEN kind IN ('DAY','NIGHT') THEN 9223372036854775807 ELSE start END) END) VIRTUAL""")
+                    CASE WHEN kind IN ('DAY','NIGHT') THEN 9223372036854775807 ELSE start END) END) VIRTUAL"""
+                )
                 db.execSQL("CREATE INDEX eventStart ON events(start) WHERE deleted=0")
                 db.execSQL("CREATE INDEX eventFinish ON events(finish) WHERE deleted=0")
                 db.execSQL("CREATE INDEX childKind ON events(child,kind,start) WHERE deleted=0")
@@ -64,7 +73,9 @@ class Database(path: String) {
     private fun <T> query(sql: String, block: (SQLiteStatement) -> T): T =
         db.prepare(sql).use { block(it) }
 
-    private fun revision() = query("SELECT revision FROM family") { if (it.step()) it.getLong(0) else 0L }
+    private fun revision() =
+        query("SELECT revision FROM family") { if (it.step()) it.getLong(0) else 0L }
+
     private var revision = 0L
     fun changed() = revision != revision()
 
@@ -76,7 +87,8 @@ class Database(path: String) {
     }
 
     private fun setPhoto(id: String, data: String?) {
-        val sql = if (data == null) "DELETE FROM photos WHERE event=?" else "INSERT OR REPLACE INTO photos VALUES(?,?)"
+        val sql =
+            if (data == null) "DELETE FROM photos WHERE event=?" else "INSERT OR REPLACE INTO photos VALUES(?,?)"
         query(sql) {
             it.bindText(1, id)
             if (data != null) it.bindText(2, data)
@@ -90,7 +102,7 @@ class Database(path: String) {
 
     private fun confirm(family: Family, key: String, now: Long) {
         val date = LocalDate.parse(key.substringAfter('/'))
-        val (start,end) = family.bounds(date)
+        val (start, end) = family.bounds(date)
         query("INSERT INTO confirmations VALUES(?,?,?,?,?)") {
             it.bindText(1, key.substringBefore('/'))
             it.bindText(2, date.toString())
@@ -112,11 +124,18 @@ class Database(path: String) {
     fun journal(child: String, kinds: List<Kind>, limit: Int? = null): List<Event> {
         val filter = kinds.joinToString { "'${it.name}'" }
         val tail = limit?.let { " LIMIT $it" }.orEmpty()
-        return rows("child=? AND kind IN ($filter) ORDER BY start DESC, rowid DESC$tail") { it.bindText(1, child) }
+        return rows("child=? AND kind IN ($filter) ORDER BY start DESC, rowid DESC$tail") {
+            it.bindText(
+                1,
+                child
+            )
+        }
     }
 
-    fun solids(child: String) = rows("""child=? AND kind='FEED'
-        AND json_extract(payload,'$.food') IN ('PUREE','MEAL') ORDER BY start, rowid""") { it.bindText(1, child) }
+    fun solids(child: String) = rows(
+        """child=? AND kind='FEED'
+        AND json_extract(payload,'$.food') IN ('PUREE','MEAL') ORDER BY start, rowid"""
+    ) { it.bindText(1, child) }
 
     fun period(from: Long, until: Long): List<Event> =
         rows("((start>=? AND start<?) OR (finish>? AND start<?)) ORDER BY start, rowid") {
@@ -126,24 +145,28 @@ class Database(path: String) {
             it.bindLong(4, from)
         }
 
-    fun suggestions(child: String, kind: Kind) = rows("child=? AND kind=? ORDER BY start DESC LIMIT 50") {
-        it.bindText(1, child)
-        it.bindText(2, kind.name)
-    }.map { it.favorite() }.distinct()
+    fun suggestions(child: String, kind: Kind) =
+        rows("child=? AND kind=? ORDER BY start DESC LIMIT 50") {
+            it.bindText(1, child)
+            it.bindText(2, kind.name)
+        }.map { it.favorite() }.distinct()
 
     internal fun lastFeed(child: String, before: Long, breastOnly: Boolean = false): Event? {
         val types = if (breastOnly) "('BREAST')" else "('BREAST','MILK','FORMULA')"
-        return rows("""child=? AND kind='FEED' AND start<? AND json_extract(payload,'$.food') IN $types
-            ORDER BY start DESC, rowid DESC LIMIT 1""") {
+        return rows(
+            """child=? AND kind='FEED' AND start<? AND json_extract(payload,'$.food') IN $types
+            ORDER BY start DESC, rowid DESC LIMIT 1"""
+        ) {
             it.bindText(1, child)
             it.bindLong(2, before)
         }.firstOrNull()
     }
 
-    fun firstStart(child: String) = query("SELECT MIN(start) FROM events WHERE deleted=0 AND child=?") {
-        it.bindText(1, child)
-        if (it.step() && !it.isNull(0)) it.getLong(0) else null
-    }
+    fun firstStart(child: String) =
+        query("SELECT MIN(start) FROM events WHERE deleted=0 AND child=?") {
+            it.bindText(1, child)
+            if (it.step() && !it.isNull(0)) it.getLong(0) else null
+        }
 
     fun load(now: Long = timestamp()): Family {
         val loadedRevision = revision()
@@ -168,20 +191,22 @@ class Database(path: String) {
 
     // Validate against rows outside the in-memory window, after all edits in this transaction.
     private fun checkOverlap(event: Event) {
-        query("""SELECT 1 FROM events WHERE deleted=0 AND child=? AND id<>?
-            AND kind IN ('DAY','NIGHT') AND start<? AND finish>? LIMIT 1""") {
+        query(
+            """SELECT 1 FROM events WHERE deleted=0 AND child=? AND id<>?
+            AND kind IN ('DAY','NIGHT') AND start<? AND finish>? LIMIT 1"""
+        ) {
             it.bindText(1, event.child)
             it.bindText(2, event.id)
             it.bindLong(3, event.end ?: Long.MAX_VALUE)
             it.bindLong(4, event.start)
-            require(!it.step()) { "Пересечение с другим сном" }
+            require(!it.step()) { Strings.overlapsAnotherSleep }
         }
     }
 
     fun save(old: Family, next: Family, now: Long, image: Pair<String, String>? = null) {
         db.execSQL("BEGIN IMMEDIATE")
         try {
-            check(revision == revision()) { "Дневник изменён в другом окне. Откройте приложение заново." }
+            check(revision == revision()) { Strings.logChangedElsewhereReopenTheApp }
             next.validate(now)
             val before = old.events.associateBy { it.id }
             val after = next.events.associateBy { it.id }
@@ -206,13 +231,15 @@ class Database(path: String) {
                     } else if (before[id]?.hasPhoto == true && event?.hasPhoto != true) {
                         setPhoto(id, null)
                     } else if (event?.hasPhoto == true && before[id]?.hasPhoto != true) {
-                        require(photo(id) != null) { "Не удалось загрузить фото" }
+                        require(photo(id) != null) { Strings.couldNotLoadPhoto }
                     }
                     if (before[id] == event) continue
-                    query("""INSERT INTO events VALUES(?,?,?,?,1,?,?,?)
+                    query(
+                        """INSERT INTO events VALUES(?,?,?,?,1,?,?,?)
                         ON CONFLICT(id) DO UPDATE SET child=excluded.child,start=excluded.start,
                         payload=excluded.payload,version=events.version+1,modified=excluded.modified,
-                        author=excluded.author,deleted=excluded.deleted""") {
+                        author=excluded.author,deleted=excluded.deleted"""
+                    ) {
                         it.bindText(1, id)
                         it.bindText(2, event?.child.orEmpty())
                         it.bindLong(3, event?.start ?: 0)
@@ -235,12 +262,17 @@ class Database(path: String) {
                 }
                 next.children.forEach { child ->
                     firstStart(child.id)?.let {
-                        require(next.today(it).toString() >= child.birth) { "${child.name} • Запись до рождения" }
+                        require(
+                            next.today(it).toString() >= child.birth
+                        ) { Strings.entryBeforeBirth(child.name) }
                     }
                 }
                 next.events.filter { it.sleep && it != before[it.id] }.forEach(::checkOverlap)
                 query("INSERT OR REPLACE INTO family VALUES(1,?,?)") {
-                    it.bindText(1, json.encodeToString(next.copy(events = emptyList(), confirmed = emptySet())))
+                    it.bindText(
+                        1,
+                        json.encodeToString(next.copy(events = emptyList(), confirmed = emptySet()))
+                    )
                     it.bindLong(2, revision + 1)
                     it.step()
                 }

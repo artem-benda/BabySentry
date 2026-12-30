@@ -1,5 +1,6 @@
 package com.bendaai.babysentry.domain.sleep
 
+import com.bendaai.babysentry.Strings
 import kotlinx.datetime.*
 
 data class Reference(val month: Int, val low: Int, val high: Int = low)
@@ -20,11 +21,36 @@ fun reference(age: Int, metric: Int): Reference? {
     }
     if (age !in 0..24) return null
     val rows = when (metric) {
-        1 -> listOf(Reference(0,480), Reference(1,420), Reference(3,240,300),
-            Reference(6,240), Reference(9,180), Reference(12,180), Reference(18,150), Reference(24,120))
-        2 -> listOf(Reference(0,480,540), Reference(1,480,540), Reference(3,540,600),
-            Reference(6,600), Reference(9,660), Reference(12,660), Reference(18,660), Reference(24,660))
-        else -> listOf(Reference(2,4), Reference(6,3), Reference(9,2), Reference(12,1,2), Reference(18,1), Reference(24,1))
+        1 -> listOf(
+            Reference(0, 480),
+            Reference(1, 420),
+            Reference(3, 240, 300),
+            Reference(6, 240),
+            Reference(9, 180),
+            Reference(12, 180),
+            Reference(18, 150),
+            Reference(24, 120)
+        )
+
+        2 -> listOf(
+            Reference(0, 480, 540),
+            Reference(1, 480, 540),
+            Reference(3, 540, 600),
+            Reference(6, 600),
+            Reference(9, 660),
+            Reference(12, 660),
+            Reference(18, 660),
+            Reference(24, 660)
+        )
+
+        else -> listOf(
+            Reference(2, 4),
+            Reference(6, 3),
+            Reference(9, 2),
+            Reference(12, 1, 2),
+            Reference(18, 1),
+            Reference(24, 1)
+        )
     }
     return rows.lastOrNull { it.month <= age }
 }
@@ -39,16 +65,18 @@ data class Report(
     val evaluated = hasSleep && finished && confirmed && regular && target != null
     val debt = if (evaluated) (target!!.low * 60L - total).coerceAtLeast(0) else null
     val within = evaluated && total in target!!.low * 60L..target.high * 60L
-    val status get() = when {
-        !finished -> "Ещё идёт"
-        !hasSleep -> "Нет записей сна • без оценки"
-        !confirmed -> "Данные неполные"
-        !regular -> "Перевод часов • без оценки"
-        !evaluated -> "Без оценки"
-        within -> "В диапазоне"
-        debt!! > 0 -> "Ниже рекомендации на " + duration(debt)
-        else -> "Выше рекомендации на " + duration(total - target!!.high * 60)
-    }
+    val status
+        get() = when {
+            !finished -> Strings.inProgress
+            !hasSleep -> Strings.noSleepLoggedNotRated
+            !confirmed -> Strings.incompleteData
+            !regular -> Strings.clockChangeNotRated
+            !evaluated -> Strings.notRated
+            within -> Strings.inRange
+            debt!! > 0 -> Strings.belowTargetBy + duration(debt)
+            else -> Strings.aboveTargetBy + duration(total - target!!.high * 60)
+        }
+
     fun value(metric: Int) = when (metric) {
         0 -> total / 60f
         1 -> day / 60f
@@ -68,14 +96,17 @@ fun Family.report(c: Child, date: LocalDate, now: Long): Report {
     for (e in events) {
         if (!e.sleep || e.child != c.id || e.start >= end || (e.end ?: now) <= start) continue
         pauses += e.pauses.count { it.start in start until end }
-        val length = e.segments(now).sumOf { (a,b) -> (minOf(end,b) - maxOf(start,a)).coerceAtLeast(0) }
+        val length =
+            e.segments(now).sumOf { (a, b) -> (minOf(end, b) - maxOf(start, a)).coerceAtLeast(0) }
         if (e.kind == Kind.NIGHT) night += length else {
             day += length
             if (e.start >= start) count++
         }
     }
-    return Report(date, day, night, count, if (c.compare) c.age(date) else -1, now >= end,
-        key(c,date) in confirmed, end-start == 86400L, day + night > 0, pauses)
+    return Report(
+        date, day, night, count, if (c.compare) c.age(date) else -1, now >= end,
+        key(c, date) in confirmed, end - start == 86400L, day + night > 0, pauses
+    )
 }
 
 fun Family.debt(c: Child, date: LocalDate, now: Long): List<Long> {
@@ -83,4 +114,9 @@ fun Family.debt(c: Child, date: LocalDate, now: Long): List<Long> {
     return (0..2).mapNotNull { report(c, last.shift(-it), now).debt }
 }
 
-data class Reminder(val at: Long, val ids: List<String>, val names: String, val feeding: Boolean = false)
+data class Reminder(
+    val at: Long,
+    val ids: List<String>,
+    val names: String,
+    val feeding: Boolean = false
+)

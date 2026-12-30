@@ -21,9 +21,71 @@ import java.io.File
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
-class UsabilityScreenTest {
+class UsabilityScreenTest : RussianLocaleTest() {
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
+
+    @Test
+    fun switchesLanguagesInPlaceAndReturnsToSystemLanguage() {
+        val db = Database(":memory:")
+        val preferences = object : Alerts {
+            override val systemTag = "de-AT"
+            override var languageTag: String? = "ru"
+            override fun saveLanguage(tag: String?) {
+                languageTag = tag
+            }
+        }
+        try {
+            val model = Model(db, preferences)
+            val scene = ImageComposeScene(390, 844) {
+                MotionProvider(false) { FamilyContent(model) }
+            }
+            try {
+                fun welcome(): SemanticsNode {
+                    repeat(3) { scene.render().close() }
+                    return scene.semanticsOwners.single().rootSemanticsNode.descendants()
+                        .first { node ->
+                            node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                                .any { it.text == Strings.welcome }
+                        }
+                }
+
+                val start = welcome()
+                assertEquals(
+                    androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    start.layoutInfo.layoutDirection
+                )
+                val name = scene.semanticsOwners.single().rootSemanticsNode.descendants().first {
+                    it.config.contains(SemanticsActions.SetText)
+                }
+                name.config[SemanticsActions.SetText].action!!.invoke(
+                    androidx.compose.ui.text.AnnotatedString(
+                        "Саша"
+                    )
+                )
+                model.selectLanguage(AppLanguage.AR)
+                assertEquals("ar", preferences.languageTag)
+                assertEquals(
+                    androidx.compose.ui.unit.LayoutDirection.Rtl,
+                    welcome().layoutInfo.layoutDirection
+                )
+                model.selectLanguage(null)
+                assertNull(preferences.languageTag)
+                assertEquals(AppLanguage.EN, Languages.current)
+                assertEquals(
+                    androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    welcome().layoutInfo.layoutDirection
+                )
+                assertTrue(scene.semanticsOwners.single().rootSemanticsNode.descendants().any {
+                    it.config.getOrNull(SemanticsProperties.EditableText)?.text == "Саша"
+                })
+            } finally {
+                scene.close()
+            }
+        } finally {
+            db.close()
+        }
+    }
 
     @Test
     fun primaryActionsAndTabsRemainAccessibleOnSmallScreens() {
@@ -76,6 +138,12 @@ class UsabilityScreenTest {
                                 node.config.getOrNull(SemanticsProperties.Text).orEmpty()
                                     .any { it.text == text }
                     }
+                    if (name.startsWith("welcome-")) {
+                        assertTrue(nodes.any { node ->
+                            node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                                .any { it.text == Strings.welcome }
+                        })
+                    }
                     if (name == "small" || name == "large") {
                         val start = buttons("Уснул сейчас")
                         assertEquals(2, start.size)
@@ -91,7 +159,8 @@ class UsabilityScreenTest {
                     if (name == "diary") assertEquals(1, buttons("＋ Добавить запись").size)
                     if (name == "feed") {
                         // The same volume also appears in the clickable history row.
-                        val volume = buttons("90 мл").single { it.config.contains(SemanticsProperties.Selected) }
+                        val volume =
+                            buttons("90 мл").single { it.config.contains(SemanticsProperties.Selected) }
                         assertTrue(volume.config[SemanticsActions.OnClick].action!!.invoke())
                         repeat(3) { scene.render().close() }
                         val fields = scene.semanticsOwners.single().rootSemanticsNode.descendants()
@@ -106,6 +175,11 @@ class UsabilityScreenTest {
                     scene.close()
                 }
             }
+            for (language in AppLanguage.entries) {
+                m.selectLanguage(language)
+                capture("welcome-${language.tag}", 360, 740)
+            }
+            m.selectLanguage(AppLanguage.RU)
             capture("start", 360, 740)
             val date = m.family.today(m.now).shift(-1)
             val time = date.at("09:47", m.family.zone)
@@ -132,6 +206,11 @@ class UsabilityScreenTest {
             m.diaryDate = date
             m.feedDate = date
             capture("small", 360, 740)
+            for (language in AppLanguage.entries) {
+                m.selectLanguage(language)
+                capture("today-${language.tag}")
+            }
+            m.selectLanguage(AppLanguage.RU)
             capture("today")
             capture("large", font = 1.5f)
             capture("wide", 1200, 820)
@@ -142,7 +221,16 @@ class UsabilityScreenTest {
             m.tab(Page.TODAY)
             m.shortcut(b.id, Shortcut.DIAPER)
             capture("quick", 360, 340)
-            assertTrue(m.write(Event(child = b.id, kind = Kind.DIAPER, start = time, diaper = Diaper.WET)))
+            assertTrue(
+                m.write(
+                    Event(
+                        child = b.id,
+                        kind = Kind.DIAPER,
+                        start = time,
+                        diaper = Diaper.WET
+                    )
+                )
+            )
             m.now = time
             capture("undo")
             m.undoLast()
