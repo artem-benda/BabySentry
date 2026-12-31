@@ -1,5 +1,6 @@
 import UIKit
 import PhotosUI
+import UniformTypeIdentifiers
 
 final class JournalFiles: NSObject, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
     static let shared = JournalFiles()
@@ -42,6 +43,43 @@ final class JournalFiles: NSObject, PHPickerViewControllerDelegate, UIDocumentPi
         }
     }
 
+    private var exportingBackup = false
+
+    func chooseBackup() {
+        let type = UTType(exportedAs: "com.bendaai.babysentry.backup", conformingTo: .json)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: false)
+        picker.delegate = self
+        presenter?.present(picker, animated: true)
+    }
+
+    func readBackup(_ url: URL) {
+        guard url.isFileURL, url.pathExtension.lowercased() == "babysentry" else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            var error: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { source in
+                try? FileManager.default.copyItem(at: source, to: copy)
+            }
+            let path = error == nil && FileManager.default.fileExists(atPath: copy.path) ? copy.path : nil
+            DispatchQueue.main.async {
+                BedtimeNotifications.shared.bridge.receiveBackup(path: path)
+            }
+        }
+    }
+
+    func saveBackup(_ path: String) {
+        exportingBackup = true
+        guard let host = presenter else {
+            finish(FamilyStorage.text("Save failed"))
+            return
+        }
+        let picker = UIDocumentPickerViewController(forExporting: [URL(fileURLWithPath: path)], asCopy: true)
+        picker.delegate = self
+        host.present(picker, animated: true)
+    }
+
     func save(_ name: String, _ base64: String) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         do {
@@ -58,14 +96,23 @@ final class JournalFiles: NSObject, PHPickerViewControllerDelegate, UIDocumentPi
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        finish(FamilyStorage.text("File saved"))
+        if exportingBackup || temporary != nil {
+            finish(FamilyStorage.text("File saved"))
+        } else if let url = urls.first {
+            readBackup(url)
+        }
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        finish(FamilyStorage.text("Canceled"))
+        if exportingBackup || temporary != nil { finish(FamilyStorage.text("Canceled")) }
     }
 
     private func finish(_ message: String) {
+        if exportingBackup {
+            exportingBackup = false
+            BedtimeNotifications.shared.bridge.backupSaved(message: message)
+            return
+        }
         if let file = temporary { try? FileManager.default.removeItem(at: file) }
         temporary = nil
         BedtimeNotifications.shared.bridge.exported(message: message)

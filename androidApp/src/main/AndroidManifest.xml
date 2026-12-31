@@ -23,11 +23,29 @@
         </receiver>
         <activity
             android:exported="true"
+            android:launchMode="singleTop"
             android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.bendaai.babysentry+json" />
+            </intent-filter>
+            <!-- Some providers expose only a generic MIME type and the filename in the URI. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.babysentry" />
+                <data android:pathPattern=".*\\..*\\.babysentry" />
+                <data android:pathPattern=".*\\..*\\..*\\.babysentry" />
             </intent-filter>
         </activity>
     </application>

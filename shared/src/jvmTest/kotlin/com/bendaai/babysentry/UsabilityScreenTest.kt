@@ -91,7 +91,9 @@ class UsabilityScreenTest : RussianLocaleTest() {
     fun primaryActionsAndTabsRemainAccessibleOnSmallScreens() {
         val db = Database(":memory:")
         try {
-            val m = Model(db, object : Alerts {})
+            val m = Model(db, object : Alerts {
+                override val backups = BackupFiles("build", {}, {})
+            })
             val output = File("build/reports/ux").apply { mkdirs() }
             fun capture(name: String, width: Int = 390, height: Int = 844, font: Float = 1f) {
                 val scene = ImageComposeScene(width, height, density = Density(1f, font)) {
@@ -205,6 +207,9 @@ class UsabilityScreenTest : RussianLocaleTest() {
             m.now = time
             m.diaryDate = date
             m.feedDate = date
+            m.tab(Page.SETTINGS)
+            capture("backup")
+            m.tab(Page.TODAY)
             capture("small", 360, 740)
             for (language in AppLanguage.entries) {
                 m.selectLanguage(language)

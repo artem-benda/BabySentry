@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.os.Build
+import android.net.Uri
+import java.io.File
+import com.bendaai.babysentry.data.BACKUP_MIME
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.util.Base64
@@ -65,6 +68,60 @@ class MainActivity : ComponentActivity(), Alerts {
         photos.launch(arrayOf("image/*"))
     }
 
+    override val backups by lazy {
+        BackupFiles(cacheDir.absolutePath, { openBackup.launch(arrayOf("*/*")) }, ::saveBackup)
+    }
+
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) readBackup(uri)
+    }
+
+    private fun readBackup(uri: Uri) {
+        thread {
+            val path = runCatching {
+                require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+                val temp = File.createTempFile("restore-", ".tmp", cacheDir)
+                try {
+                    checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        temp.outputStream().use { input.copyTo(it) }
+                    }
+                    temp.absolutePath
+                } catch (error: Exception) {
+                    temp.delete()
+                    throw error
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed) path?.let { File(it).delete() }
+                else backups.open(path, temporary = true)
+            }
+        }
+    }
+
+    private var pendingBackup: File? = null
+    private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
+        val file = pendingBackup ?: return@registerForActivityResult
+        pendingBackup = null
+        fun finishBackup(message: String) {
+            // The picker can outlive the Activity that prepared this copy.
+            file.delete()
+            backups.saved(message)
+        }
+        if (uri == null) finishBackup(Strings.canceled) else thread {
+            val saved = runCatching {
+                checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { output ->
+                    file.inputStream().use { it.copyTo(output) }
+                }
+            }
+            runOnUiThread { finishBackup(if (saved.isSuccess) Strings.fileSaved else Strings.couldNotWriteFile) }
+        }
+    }
+
+    private fun saveBackup(path: String) {
+        pendingBackup = File(path)
+        createBackup.launch(File(path).name)
+    }
+
     private var pendingFile: Pair<ByteArray, (String) -> Unit>? = null
     private val documents = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
         val (bytes, callback) = pendingFile ?: return@registerForActivityResult
@@ -88,9 +145,15 @@ class MainActivity : ComponentActivity(), Alerts {
     override val widgetsSupported = true
     override fun publish(family: Family) = publishWidgets(family)
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingBackup?.let { outState.putString("backupFileName", it.name) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        pendingBackup = savedInstanceState?.getString("backupFileName")?.let { File(cacheDir, it) }
         val file = getDatabasePath("family.db")
         file.parentFile?.mkdirs()
         setContent { App(file.absolutePath, this@MainActivity) }
@@ -153,6 +216,12 @@ class MainActivity : ComponentActivity(), Alerts {
     }
 
     private fun consume(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            intent.data = null
+            readBackup(uri)
+            return
+        }
         val ids = intent.getStringArrayListExtra("children") ?: return
         intent.removeExtra("children")
         handler?.invoke(ids, when (intent.action) {

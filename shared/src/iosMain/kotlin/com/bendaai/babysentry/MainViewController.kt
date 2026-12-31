@@ -14,9 +14,16 @@ class IosAlerts(
     private val sendTest: () -> Unit,
     private val update: (List<Reminder>) -> Unit,
     private val choose: () -> Unit,
+    chooseBackup: () -> Unit,
+    saveBackup: (String) -> Unit,
     private val saveFile: (String, String) -> Unit,
     private val snapshot: (String) -> Unit,
 ) : Alerts {
+    override val backups = BackupFiles(NSTemporaryDirectory(), chooseBackup, saveBackup)
+
+    fun receiveBackup(path: String?) = backups.open(path, temporary = true)
+    fun backupSaved(message: String) = backups.saved(message)
+
     private val preferences = NSUserDefaults.standardUserDefaults
     override val systemTag get() = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en-US"
     override val languageTag get() = preferences.stringForKey("language")

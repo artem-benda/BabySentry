@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.datetime.LocalDate
 
 // Family metadata and per-event payloads are committed together.
-class Database(path: String) {
+class Database(path: String) : AutoCloseable {
     private val db = BundledSQLiteDriver().open(path)
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
@@ -76,7 +76,8 @@ class Database(path: String) {
     private fun revision() =
         query("SELECT revision FROM family") { if (it.step()) it.getLong(0) else 0L }
 
-    private var revision = 0L
+    internal var revision = 0L
+        private set
     fun changed() = revision != revision()
 
     internal fun event(id: String) = rows("id=?") { it.bindText(1, id) }.singleOrNull()
@@ -86,7 +87,7 @@ class Database(path: String) {
         if (it.step()) it.getText(0) else null
     }
 
-    private fun setPhoto(id: String, data: String?) {
+    internal fun setPhoto(id: String, data: String?) {
         val sql =
             if (data == null) "DELETE FROM photos WHERE event=?" else "INSERT OR REPLACE INTO photos VALUES(?,?)"
         query(sql) {
@@ -168,12 +169,28 @@ class Database(path: String) {
             if (it.step() && !it.isNull(0)) it.getLong(0) else null
         }
 
+    private fun confirmations() = query("SELECT child,date FROM confirmations") { s ->
+        buildSet { while (s.step()) add(s.getText(0) + "/" + s.getText(1)) }
+    }
+
+    // Include the complete journal, preserving insertion order for simultaneous entries.
+    // Keep the read transaction open while the encoder fetches the individual photos.
+    internal fun snapshot(write: (Family) -> Unit) {
+        db.execSQL("BEGIN")
+        try {
+            write(metadata().copy(
+                events = rows("1 ORDER BY rowid"),
+                confirmed = confirmations()
+            ))
+        } finally {
+            db.execSQL("ROLLBACK")
+        }
+    }
+
     fun load(now: Long = timestamp()): Family {
         val loadedRevision = revision()
         val family = metadata()
-        val confirmed = query("SELECT child,date FROM confirmations") { s ->
-            buildSet { while (s.step()) add(s.getText(0) + "/" + s.getText(1)) }
-        }
+        val confirmed = confirmations()
         val events = buildList {
             addAll(period(now - 15 * 86400, now + 1))
             addAll(rows("1 ORDER BY start DESC LIMIT 5"))
@@ -204,17 +221,38 @@ class Database(path: String) {
     }
 
     fun save(old: Family, next: Family, now: Long, image: Pair<String, String>? = null) {
+        commit(old, next, now, revision, image)
+    }
+
+    internal fun restore(backup: Backup, expectedRevision: Long, now: Long) {
+        commit(Family(), backup.document.family, now, expectedRevision, backup = backup)
+    }
+
+    private fun clear() {
+        db.execSQL("DELETE FROM photos")
+        db.execSQL("DELETE FROM confirmations")
+        db.execSQL("DELETE FROM events")
+        db.execSQL("DELETE FROM family")
+    }
+
+    private fun commit(
+        old: Family, next: Family, now: Long, expectedRevision: Long,
+        image: Pair<String, String>? = null, backup: Backup? = null,
+    ) {
         db.execSQL("BEGIN IMMEDIATE")
         try {
-            check(revision == revision()) { Strings.logChangedElsewhereReopenTheApp }
+            check(expectedRevision == revision()) { Strings.logChangedElsewhereReopenTheApp }
             next.validate(now)
+            if (backup != null) {
+                clear()
+                backup.document.photos.forEach { ref ->
+                    setPhoto(ref.event, checkNotNull(backup.images.photo(ref.event)))
+                }
+            }
             val before = old.events.associateBy { it.id }
             val after = next.events.associateBy { it.id }
             if (next.children.isEmpty()) {
-                db.execSQL("DELETE FROM photos")
-                db.execSQL("DELETE FROM confirmations")
-                db.execSQL("DELETE FROM events")
-                db.execSQL("DELETE FROM family")
+                clear()
             } else {
                 for (key in old.confirmed - next.confirmed) {
                     query("DELETE FROM confirmations WHERE child=? AND date=?") {
@@ -267,23 +305,25 @@ class Database(path: String) {
                         ) { Strings.entryBeforeBirth(child.name) }
                     }
                 }
-                next.events.filter { it.sleep && it != before[it.id] }.forEach(::checkOverlap)
+                if (backup == null) {
+                    next.events.filter { it.sleep && it != before[it.id] }.forEach(::checkOverlap)
+                }
                 query("INSERT OR REPLACE INTO family VALUES(1,?,?)") {
                     it.bindText(
                         1,
                         json.encodeToString(next.copy(events = emptyList(), confirmed = emptySet()))
                     )
-                    it.bindLong(2, revision + 1)
+                    it.bindLong(2, expectedRevision + 1)
                     it.step()
                 }
             }
             db.execSQL("COMMIT")
-            revision = if (next.children.isEmpty()) 0 else revision + 1
+            revision = if (next.children.isEmpty()) 0 else expectedRevision + 1
         } catch (error: Throwable) {
             db.execSQL("ROLLBACK")
             throw error
         }
     }
 
-    fun close() = db.close()
+    override fun close() = db.close()
 }

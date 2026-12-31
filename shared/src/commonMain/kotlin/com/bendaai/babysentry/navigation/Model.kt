@@ -1,6 +1,7 @@
 package com.bendaai.babysentry.navigation
 
 import com.bendaai.babysentry.Strings
+import com.bendaai.babysentry.BackupFiles
 import com.bendaai.babysentry.Languages
 import com.bendaai.babysentry.AppLanguage
 import androidx.compose.runtime.*
@@ -33,6 +34,7 @@ sealed interface Sheet {
 enum class AlertAction { SLEEP, SNOOZE, FEED }
 
 interface Alerts {
+    val backups: BackupFiles? get() = null
     val systemTag: String get() = "en-US"
     val languageTag: String? get() = null
     fun saveLanguage(tag: String?) {}
@@ -83,6 +85,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
     fun export(name: String, data: ByteArray, result: (String) -> Unit) = alerts.export(name, data, result)
 
     val widgetsSupported get() = alerts.widgetsSupported
+    val backups get() = alerts.backups
 
     fun refreshExternal() {
         if (!family.widgets) return

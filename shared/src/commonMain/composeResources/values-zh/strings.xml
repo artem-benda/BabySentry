@@ -677,4 +677,15 @@
     <string name="diary_label">日记 ›</string>
     <string name="language">语言</string>
     <string name="system_default">跟随系统</string>
+    <string name="backup">备份</string>
+    <string name="backup_description">包含所有档案、记录、照片和设置。.babysentry 文件未加密，请妥善保管。</string>
+    <string name="create_backup">创建备份</string>
+    <string name="open_backup">从文件恢复</string>
+    <string name="restore_backup">恢复此备份？</string>
+    <string name="backup_counts">记录 %1$s 条 · 照片 %2$s 张</string>
+    <string name="backup_replace_warning">此操作将替换本机上的全部日记和设置。未保存的更改将丢失。操作无法撤销。</string>
+    <string name="restore">恢复</string>
+    <string name="backup_restored">日记已恢复。</string>
+    <string name="invalid_backup">无法打开备份。请选择受支持版本的有效 .babysentry 文件。</string>
+    <string name="backup_restore_failed">无法恢复日记。请检查剩余空间并重新打开备份。</string>
 </resources>

@@ -677,4 +677,15 @@
     <string name="diary_label">Diary ›</string>
     <string name="language">Language</string>
     <string name="system_default">System default</string>
+    <string name="backup">Backup</string>
+    <string name="backup_description">Includes all profiles, entries, photos and settings. The .babysentry file is unencrypted. Store it somewhere private.</string>
+    <string name="create_backup">Create backup</string>
+    <string name="open_backup">Restore from a file</string>
+    <string name="restore_backup">Restore this backup?</string>
+    <string name="backup_counts">Entries · %1$s   Photos · %2$s</string>
+    <string name="backup_replace_warning">This will replace the entire diary and settings on this device. Unsaved changes will be lost. You cannot undo this.</string>
+    <string name="restore">Restore</string>
+    <string name="backup_restored">Diary restored.</string>
+    <string name="invalid_backup">Cannot open this backup. Select a valid .babysentry file from a supported version.</string>
+    <string name="backup_restore_failed">Could not restore the diary. Check free space and reopen the backup.</string>
 </resources>

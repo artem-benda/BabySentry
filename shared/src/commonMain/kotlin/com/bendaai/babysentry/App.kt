@@ -40,6 +40,14 @@ import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
+    var generation by remember { mutableIntStateOf(0) }
+    key(generation) {
+        Journal(path, alerts, reduceMotion) { generation++ }
+    }
+}
+
+@Composable
+private fun Journal(path: String, alerts: Alerts, reduceMotion: Boolean, onRestored: () -> Unit) {
     val db = remember { Database(path) }
     DisposableEffect(db) { onDispose { db.close() } }
     val m = remember(db, alerts) {
@@ -79,21 +87,25 @@ fun App(path: String, alerts: Alerts, reduceMotion: Boolean = false) {
         }
     }
     MotionProvider(m.family.animations && !reduceMotion) {
-        FamilyContent(m)
+        FamilyContent(m) {
+            alerts.backups?.let { files ->
+                BackupDialogs(files, alerts, path, db, onRestored)
+            }
+        }
     }
 }
 
 @Composable
-internal fun FamilyContent(m: Model) {
+internal fun FamilyContent(m: Model, dialogs: @Composable () -> Unit = {}) {
     val direction =
         if (Languages.current == AppLanguage.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
-        FamilyScreens(m)
+        FamilyScreens(m, dialogs)
     }
 }
 
 @Composable
-private fun FamilyScreens(m: Model) {
+private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
     val motion = LocalMotion.current
     MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
@@ -244,6 +256,7 @@ private fun FamilyScreens(m: Model) {
                 confirmButton = { TextButton({ m.sheet = null }) { Text(Strings.leave) } },
                 dismissButton = { TextButton({ dismiss = false }) { Text(Strings.keepEditing) } })
         }
+        dialogs()
         m.error?.let { message ->
             AlertDialog(
                 { m.error = null },

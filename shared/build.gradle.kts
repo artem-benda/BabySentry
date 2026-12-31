@@ -108,6 +108,8 @@ kotlin {
             implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json-io:1.8.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.6.0")
             implementation("androidx.sqlite:sqlite-bundled:2.7.1")
             implementation(libs.compose.runtime)
             implementation(libs.compose.animation)

@@ -677,4 +677,15 @@
     <string name="diary_label">डायरी ›</string>
     <string name="language">भाषा</string>
     <string name="system_default">सिस्टम की भाषा</string>
+    <string name="backup">बैकअप</string>
+    <string name="backup_description">सभी प्रोफ़ाइल, प्रविष्टियाँ, फ़ोटो और सेटिंग शामिल हैं। .babysentry फ़ाइल एन्क्रिप्ट नहीं की गई है। इसे सुरक्षित जगह पर रखें।</string>
+    <string name="create_backup">बैकअप बनाएँ</string>
+    <string name="open_backup">फ़ाइल से बहाल करें</string>
+    <string name="restore_backup">यह बैकअप बहाल करें?</string>
+    <string name="backup_counts">प्रविष्टियाँ · %1$s   फ़ोटो · %2$s</string>
+    <string name="backup_replace_warning">इस डिवाइस की पूरी डायरी और सेटिंग बदल जाएँगी। बिना सहेजे गए बदलाव खो जाएँगे। इसे पहले जैसा नहीं किया जा सकता।</string>
+    <string name="restore">बहाल करें</string>
+    <string name="backup_restored">डायरी बहाल हो गई।</string>
+    <string name="invalid_backup">बैकअप नहीं खुला। समर्थित संस्करण की मान्य .babysentry फ़ाइल चुनें।</string>
+    <string name="backup_restore_failed">डायरी बहाल नहीं हुई। खाली जगह जाँचें और बैकअप फिर से खोलें।</string>
 </resources>

@@ -37,6 +37,10 @@ final class BedtimeNotifications: NSObject, UNUserNotificationCenterDelegate {
         self?.replace(reminders)
     }, choose: {
         JournalFiles.shared.pick()
+    }, chooseBackup: {
+        JournalFiles.shared.chooseBackup()
+    }, saveBackup: { path in
+        JournalFiles.shared.saveBackup(path)
     }, saveFile: { name, base64 in
         JournalFiles.shared.save(name, base64)
     }, snapshot: { json in
@@ -122,6 +126,8 @@ struct ComposeView: UIViewControllerRepresentable {
 
 struct ContentView: View {
     var body: some View {
-        ComposeView().ignoresSafeArea()
+        ComposeView().ignoresSafeArea().onOpenURL { url in
+            JournalFiles.shared.readBackup(url)
+        }
     }
 }

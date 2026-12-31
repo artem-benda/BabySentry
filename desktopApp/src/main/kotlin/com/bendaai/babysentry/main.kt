@@ -9,7 +9,12 @@ import androidx.compose.ui.window.application
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.AlertAction
 import com.bendaai.babysentry.navigation.Alerts
+import com.bendaai.babysentry.data.BACKUP_EXTENSION
+import java.awt.Desktop
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import javax.swing.filechooser.FileNameExtensionFilter
 import java.io.ByteArrayOutputStream
 import java.awt.image.BufferedImage
 import java.awt.RenderingHints
@@ -28,6 +33,48 @@ private class DesktopAlerts : Alerts {
     override val languageTag: String? get() = preferences.get("language", null)
     override fun saveLanguage(tag: String?) {
         if (tag == null) preferences.remove("language") else preferences.put("language", tag)
+    }
+
+    private val cache = Files.createTempDirectory("babysentry-").toFile()
+    override val backups = BackupFiles(cache.path, ::pickBackup, ::saveBackup)
+
+    private fun backupChooser() = JFileChooser().apply {
+        fileFilter = FileNameExtensionFilter("BabySentry (*.$BACKUP_EXTENSION)", BACKUP_EXTENSION)
+    }
+
+    private fun pickBackup() {
+        val chooser = backupChooser()
+        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+            backups.open(chooser.selectedFile.absolutePath, temporary = false)
+        }
+    }
+
+    private fun saveBackup(path: String) {
+        val chooser = backupChooser().apply { selectedFile = File(File(path).name) }
+        if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return backups.saved(Strings.canceled)
+        val chosen = chooser.selectedFile
+        val file = if (chosen.extension.equals(BACKUP_EXTENSION, true)) chosen
+            else File("${chosen.path}.$BACKUP_EXTENSION")
+        if (file.exists() && JOptionPane.showConfirmDialog(
+                null, Strings.replaceFile, "BabySentry", JOptionPane.YES_NO_OPTION
+            ) != JOptionPane.YES_OPTION
+        ) return backups.saved(Strings.canceled)
+        // Write next to the destination first so a failed copy preserves an older backup.
+        Thread {
+            val result = runCatching {
+                val temp = Files.createTempFile(file.absoluteFile.parentFile.toPath(), ".babysentry", ".tmp")
+                try {
+                    Files.newOutputStream(temp).use { output ->
+                        File(path).inputStream().use { it.copyTo(output) }
+                    }
+                    Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(temp)
+                }
+                Strings.fileSaved
+            }.getOrDefault(Strings.couldNotWriteFile)
+            SwingUtilities.invokeLater { backups.saved(result) }
+        }.start()
     }
 
     private val timer = Timer(true)
@@ -128,17 +175,31 @@ private class DesktopAlerts : Alerts {
         }
     }
 
-    fun close() = timer.cancel()
+    fun close() {
+        timer.cancel()
+        cache.deleteRecursively()
+    }
 }
 
-fun main() = application {
+fun main(args: Array<String>) = application {
     val alerts = remember { DesktopAlerts() }
     val path = remember {
         val folder = File(System.getProperty("user.home"), ".babysentry")
         folder.mkdirs()
         File(folder, "family.db").absolutePath
     }
-    DisposableEffect(Unit) { onDispose { alerts.close() } }
+    DisposableEffect(alerts) {
+        args.firstOrNull { File(it).extension.equals(BACKUP_EXTENSION, true) }?.let {
+            alerts.backups.open(File(it).absolutePath, temporary = false)
+        }
+        val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+        if (desktop?.isSupported(Desktop.Action.APP_OPEN_FILE) == true) {
+            desktop.setOpenFileHandler { event ->
+                event.files.firstOrNull()?.let { alerts.backups.open(it.absolutePath, temporary = false) }
+            }
+        }
+        onDispose { alerts.close() }
+    }
     val icon = remember {
         val bytes = DesktopAlerts::class.java.getResource("/babysentry.png")!!.readBytes()
         BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())

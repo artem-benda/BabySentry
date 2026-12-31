@@ -677,4 +677,15 @@
     <string name="diary_label">السجل ›</string>
     <string name="language">اللغة</string>
     <string name="system_default">لغة النظام</string>
+    <string name="backup">نسخة احتياطية</string>
+    <string name="backup_description">تشمل جميع الملفات الشخصية والسجلات والصور والإعدادات. ملف ‎.babysentry غير مشفّر. احتفظ به في مكان خاص.</string>
+    <string name="create_backup">إنشاء نسخة احتياطية</string>
+    <string name="open_backup">استعادة من ملف</string>
+    <string name="restore_backup">هل تريد استعادة هذه النسخة؟</string>
+    <string name="backup_counts">السجلات · %1$s   الصور · %2$s</string>
+    <string name="backup_replace_warning">سيتم استبدال اليوميات والإعدادات بالكامل على هذا الجهاز. ستفقد التغييرات غير المحفوظة ولا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="restore">استعادة</string>
+    <string name="backup_restored">تمت استعادة اليوميات.</string>
+    <string name="invalid_backup">تعذر فتح النسخة. اختر ملف ‎.babysentry صالحًا من إصدار مدعوم.</string>
+    <string name="backup_restore_failed">تعذرت استعادة اليوميات. تحقق من المساحة المتاحة وأعد فتح النسخة.</string>
 </resources>

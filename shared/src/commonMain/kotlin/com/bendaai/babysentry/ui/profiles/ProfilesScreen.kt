@@ -28,6 +28,9 @@ fun ProfilesScreen(m: Model, existing: Child?) {
         Heading(if (first) Strings.welcome else Strings.childProfile)
         if (first) {
             LanguagePicker(m)
+            m.backups?.let { files ->
+                Action(Strings.openBackup, Modifier.fillMaxWidth()) { files.pick() }
+            }
             Hint(Strings.addChildrenToShareADiary)
             Choices(listOf(Strings.oneBaby, Strings.twins, Strings.triplets), count - 1) {
                 count = it + 1

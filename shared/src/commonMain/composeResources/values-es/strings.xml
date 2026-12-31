@@ -677,4 +677,15 @@
     <string name="diary_label">Diario ›</string>
     <string name="language">Idioma</string>
     <string name="system_default">Idioma del sistema</string>
+    <string name="backup">Copia de seguridad</string>
+    <string name="backup_description">Incluye todos los perfiles, registros, fotos y ajustes. El archivo .babysentry no está cifrado. Guárdalo en un lugar privado.</string>
+    <string name="create_backup">Crear copia de seguridad</string>
+    <string name="open_backup">Restaurar desde un archivo</string>
+    <string name="restore_backup">¿Restaurar esta copia?</string>
+    <string name="backup_counts">Registros · %1$s   Fotos · %2$s</string>
+    <string name="backup_replace_warning">Se sustituirán todo el diario y los ajustes de este dispositivo. Se perderán los cambios sin guardar. Esta acción es irreversible.</string>
+    <string name="restore">Restaurar</string>
+    <string name="backup_restored">Diario restaurado.</string>
+    <string name="invalid_backup">No se pudo abrir la copia. Selecciona un archivo .babysentry válido de una versión compatible.</string>
+    <string name="backup_restore_failed">No se pudo restaurar el diario. Comprueba el espacio disponible y vuelve a abrir la copia.</string>
 </resources>
