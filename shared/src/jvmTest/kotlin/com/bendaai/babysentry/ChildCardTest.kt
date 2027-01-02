@@ -16,12 +16,65 @@ import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import com.bendaai.babysentry.ui.today.TodayScreen
+import java.io.File
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ChildCardTest : RussianLocaleTest() {
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
+
+    @Test
+    fun eveningSummaryAndTimelineSwitchTogetherWhenNightStarts() {
+        Database(":memory:").use { db ->
+            val model = Model(db, object : Alerts {})
+            val family = model.family
+            val date = family.today(model.now).shift(-1)
+            val child = Child(
+                name = "Миша", birth = date.shift(-190).toString(), slot = 0,
+                bedtime = "18:00", rise = "07:00", compact = false
+            )
+            fun at(time: String) = date.at(time, family.zone)
+            val events = listOf(
+                Event(
+                    child = child.id, kind = Kind.NIGHT,
+                    start = date.shift(-1).at("20:30", family.zone), end = at("07:00")
+                ),
+                Event(child = child.id, kind = Kind.DAY, start = at("12:00"), end = at("13:45"))
+            )
+            assertTrue(model.save { it.copy(children = listOf(child), events = events) })
+            model.now = at("17:59")
+            val scene = ImageComposeScene(420, 1440) {
+                MotionProvider(false) { FamilyContent(model) }
+            }
+            fun checkScreen(nextDay: Boolean, total: String, screenshot: String? = null) {
+                repeat(5) { scene.render().close() }
+                val texts = scene.semanticsOwners.single().rootSemanticsNode.descendants().flatMap {
+                    it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text }
+                }
+                assertTrue(total in texts)
+                assertTrue(texts.any { it.endsWith("Миша · $total") })
+                assertTrue(family.periodLabel(if (nextDay) date.shift(1) else date) in texts)
+                if (screenshot != null) {
+                    val directory = File("build/reports/ux").apply { mkdirs() }
+                    scene.render().use {
+                        File(directory, "$screenshot.png").writeBytes(assertNotNull(it.encodeToData()).bytes)
+                    }
+                }
+            }
+            try {
+                checkScreen(false, "12 ч 15 мин")
+                model.now = at("18:45")
+                checkScreen(false, "12 ч 15 мин", "before-night")
+                val night = Event(child = child.id, kind = Kind.NIGHT, start = at("18:30"))
+                assertTrue(model.save { it.change(listOf(night), model.now) })
+                model.now = at("18:45")
+                checkScreen(true, "15 мин", "during-night")
+            } finally {
+                scene.close()
+            }
+        }
+    }
 
     @Test
     fun tappingArrowRevealsStatsInViewportAndOnlyForSelectedChild() {

@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">ينام أطول من المتوقع</string>
     <string name="zoom">التكبير</string>
     <string name="daily_rhythm">إيقاع اليوم ›</string>
-    <string name="bar_sleep_food_activity_now_0">شريط · نوم   ● طعام   ◆ نشاط   │ الآن %1$s</string>
+    <string name="bar_sleep_food_activity">شريط · نوم   ● طعام   ◆ نشاط</string>
     <string name="all_asleep_0">الجميع نائم · %1$s</string>
     <string name="shared_sleep_0_1">النوم المشترك %1$s — %2$s</string>
     <string name="sleep_stats_label">إحصاءات النوم ›</string>

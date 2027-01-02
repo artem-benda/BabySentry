@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">睡眠超出预计时长</string>
     <string name="zoom">缩放</string>
     <string name="daily_rhythm">每日节律 ›</string>
-    <string name="bar_sleep_food_activity_now_0">条形 · 睡眠   ● 喂养   ◆ 活动   │ 现在 %1$s</string>
+    <string name="bar_sleep_food_activity">条形 · 睡眠   ● 喂养   ◆ 活动</string>
     <string name="all_asleep_0">全部睡着 · %1$s</string>
     <string name="shared_sleep_0_1">共同睡眠 %1$s — %2$s</string>
     <string name="sleep_stats_label">睡眠统计 ›</string>

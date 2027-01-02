@@ -14,6 +14,53 @@ class SharedCommonTest : RussianLocaleTest() {
     private fun sleep(start: Long, end: Long? = null, child: Child = a, kind: Kind = Kind.DAY) =
         Event(child = child.id, kind = kind, start = start, end = end)
 
+    @Test
+    fun homeKeepsDayTotalsUntilNightSleepIsLogged() {
+        val family = f.copy(events = listOf(
+            sleep(at("21:00", -1), at("07:00"), kind = Kind.NIGHT),
+            sleep(at("12:00"), at("13:00")),
+            sleep(at("18:10"), at("18:25")),
+        ))
+        val now = at("19:00")
+        val previous = family.report(a, date, now)
+        assertEquals(11 * 3600L, previous.total)
+        assertEquals(previous, family.currentReport(a, at("18:00")))
+        assertEquals(previous, family.currentReport(a, now))
+        assertEquals(date, family.homeReportDate(now))
+        assertEquals(date.shift(1), family.reportDate(now))
+        assertEquals(900L, family.report(a, date.shift(1), now).day)
+
+        val night = sleep(now, kind = Kind.NIGHT)
+        val started = family.change(listOf(night), now)
+        assertEquals(date.shift(1), started.currentReport(a, now).date)
+        assertEquals(date.shift(1), started.homeReportDate(now))
+        assertEquals(600L, started.currentReport(a, at("19:10")).night)
+        assertEquals(previous, started.change(listOf(night), now, delete = true).currentReport(a, now))
+    }
+
+    @Test
+    fun homeUsesEachChildsNightAndTheConfiguredBoundary() {
+        val now = at("21:00")
+        val family = f.copy(boundary = "19:30", events = listOf(
+            sleep(at("18:30"), at("19:30"), kind = Kind.NIGHT),
+            sleep(at("18:30"), at("19:00"), b),
+            sleep(at("19:30"), at("20:30"), b, Kind.NIGHT),
+        ))
+        assertEquals(date, family.currentReport(a, now).date)
+        assertEquals(date.shift(1), family.currentReport(b, now).date)
+        assertEquals(date.shift(1), family.homeReportDate(now))
+    }
+
+    @Test
+    fun missingNightDoesNotHideTheNextDaysNaps() {
+        val family = f.copy(events = listOf(sleep(at("12:00"), at("13:00"))))
+        assertEquals(date, family.homeReportDate(at("00:15", 1)))
+        val nap = sleep(at("09:00", 1), at("09:45", 1))
+        val now = at("10:00", 1)
+        assertEquals(2700L, family.change(listOf(nap), now).currentReport(a, now).day)
+        assertEquals(date.shift(1), f.homeReportDate(at("18:15")))
+    }
+
     @Test fun currentReportUsesNewWindowAfterSixPm() {
         val family = f.copy(events = listOf(sleep(at("17:30"), kind = Kind.NIGHT)))
         assertEquals(date, family.currentReport(a, at("17:59")).date)

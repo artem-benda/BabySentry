@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">спит дольше ожидаемого</string>
     <string name="zoom">Масштаб</string>
     <string name="daily_rhythm">Ритм суток ›</string>
-    <string name="bar_sleep_food_activity_now_0">Полоса · сон    ● еда    ◆ занятие    │ сейчас %1$s</string>
+    <string name="bar_sleep_food_activity">Полоса · сон    ● еда    ◆ занятие</string>
     <string name="all_asleep_0">Все спали · %1$s</string>
     <string name="shared_sleep_0_1">Общий сон %1$s — %2$s</string>
     <string name="sleep_stats_label">Статистика сна ›</string>

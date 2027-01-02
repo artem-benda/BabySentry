@@ -34,8 +34,8 @@ fun TodayScreen(m: Model, wide: Boolean) {
         }
     }
     val plan = remember(Languages.current, f, m.now / 60) { f.familyPlan(m.now, forecasts) }
-    val shared =
-        remember(Languages.current, f, m.now / 60) { f.sharedSleep(f.reportDate(m.now), m.now) }
+    val rhythmDate = remember(f, m.now / 60) { f.homeReportDate(m.now) }
+    val shared = remember(f, rhythmDate, m.now / 60) { f.sharedSleep(rhythmDate, m.now) }
     val rtl =
         androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Box(
@@ -96,10 +96,10 @@ fun TodayScreen(m: Model, wide: Boolean) {
     }
     if (plan != null && shared != null) FamilySleepCard(f, plan, shared, m.now)
     if (wide) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.weight(1f)) { Rhythm(m, shared) }
+        Column(Modifier.weight(1f)) { Rhythm(m, rhythmDate, shared) }
         Column(Modifier.weight(1f)) { Recent(m) }
     } else {
-        Rhythm(m, shared)
+        Rhythm(m, rhythmDate, shared)
         Recent(m)
     }
 }

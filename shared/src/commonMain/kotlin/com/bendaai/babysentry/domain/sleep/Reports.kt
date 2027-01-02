@@ -85,7 +85,24 @@ data class Report(
     }
 }
 
-fun Family.currentReport(child: Child, now: Long) = report(child, reportDate(now), now)
+// The home screen keeps the last day's totals until night sleep is logged.
+// The family timeline follows the first child to start the night.
+internal fun Family.homeReportDate(now: Long, child: Child? = null): LocalDate {
+    val current = reportDate(now)
+    val previous = current.shift(-1)
+    val (previousStart, boundary) = bounds(previous)
+    var hasPreviousSleep = false
+    for (event in events) {
+        if (!event.sleep || event.start > now || (child != null && event.child != child.id)) continue
+        if (event.kind == Kind.NIGHT && (event.end == null || event.end > boundary)) return current
+        // If a night was skipped, show the next day's naps as soon as they are logged.
+        if (event.kind == Kind.DAY && event.start >= boundary && today(event.start) == current) return current
+        if (event.start < boundary && (event.end ?: now) > previousStart) hasPreviousSleep = true
+    }
+    return if (hasPreviousSleep) previous else current
+}
+
+fun Family.currentReport(child: Child, now: Long) = report(child, homeReportDate(now, child), now)
 
 fun Family.report(c: Child, date: LocalDate, now: Long): Report {
     val (start, end) = bounds(date)

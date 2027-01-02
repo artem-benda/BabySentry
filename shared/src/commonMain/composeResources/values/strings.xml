@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">sleeping longer than expected</string>
     <string name="zoom">Zoom</string>
     <string name="daily_rhythm">Daily rhythm ›</string>
-    <string name="bar_sleep_food_activity_now_0">Bar · sleep   ● food   ◆ activity   │ now %1$s</string>
+    <string name="bar_sleep_food_activity">Bar · sleep   ● food   ◆ activity</string>
     <string name="all_asleep_0">All asleep · %1$s</string>
     <string name="shared_sleep_0_1">Shared sleep %1$s — %2$s</string>
     <string name="sleep_stats_label">Sleep stats ›</string>

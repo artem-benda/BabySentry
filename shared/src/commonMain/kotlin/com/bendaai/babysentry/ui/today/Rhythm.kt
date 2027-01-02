@@ -15,12 +15,13 @@ import androidx.compose.ui.unit.dp
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
+import kotlinx.datetime.LocalDate
 
 @Composable
-internal fun Rhythm(m: Model, shared: SharedSleep?) {
+internal fun Rhythm(m: Model, date: LocalDate, shared: SharedSleep?) {
     val f = m.family
-    val date = f.reportDate(m.now)
     val (start, end) = f.bounds(date)
+    val showNow = m.now in start until end
     var scale by remember { mutableIntStateOf(1) }
     val scroll = rememberScrollState()
     val zoom = animateFloatAsState(scale.toFloat(), if (LocalMotion.current) tween(330) else snap(), label = Strings.zoom)
@@ -28,14 +29,15 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
         TextButton({ m.tab(Page.DIARY) }) { Heading(Strings.dailyRhythm) }
         Hint(f.periodLabel(date))
         Choices(listOf("1×", "2×", "4×", "8×"), listOf(1, 2, 4, 8).indexOf(scale)) { scale = 1 shl it }
-        Hint(Strings.barSleepFoodActivityNow0(m.now.hm(f.zone)))
+        val nowLabel = if (showNow) "   │ " + Strings.now0(m.now.hm(f.zone)) else ""
+        Hint(Strings.barSleepFoodActivity + nowLabel)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxOf(maxWidth, 300.dp * LocalDensity.current.fontScale) * zoom.value
             fun position(t: Long) = width * ((t - start).toFloat() / (end - start)).coerceIn(0f, 1f)
             LaunchedEffect(date, scroll) {
                 snapshotFlow { scroll.maxValue }.collect { range ->
                     if (range == Int.MAX_VALUE) return@collect
-                    val progress = (m.now - start).toFloat() / (end - start)
+                    val progress = (m.now.coerceIn(start, end) - start).toFloat() / (end - start)
                     scroll.scrollTo((progress * range).toInt())
                 }
             }
@@ -58,7 +60,7 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                                     contentDescription = Strings.sharedSleep01(span.start.hm(f.zone), span.end.hm(f.zone))
                                 })
                         }
-                        Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
+                        if (showNow) Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
                     }
                 }
                 f.children.forEach { c ->
@@ -66,7 +68,7 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                     val rows = remember(f, c, date) {
                         f.events.filter { it.child == c.id && it.start < end && (it.start >= start || it.sleep && (it.end ?: end) > start) }
                     }
-                    val total = remember(f, c, m.now / 60) { f.report(c, date, m.now).total }
+                    val total = remember(f, c, date, m.now / 60) { f.report(c, date, m.now).total }
                     Text("${c.symbol} ${c.name} · ${duration(total)}", Modifier.offset { androidx.compose.ui.unit.IntOffset(scroll.value, 0) }, color = tint)
                     Box(Modifier.fillMaxWidth().height(124.dp).background(colors.surfaceVariant, RoundedCornerShape(8.dp))) {
                         for (tick in start until end step tickSeconds) {
@@ -92,7 +94,7 @@ internal fun Rhythm(m: Model, shared: SharedSleep?) {
                                 }
                             }
                         }
-                        Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
+                        if (showNow) Box(Modifier.offset(x = position(m.now)).width(2.dp).fillMaxHeight().background(colors.error))
                     }
                 }
             }

@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">duerme más de lo previsto</string>
     <string name="zoom">Escala</string>
     <string name="daily_rhythm">Ritmo diario ›</string>
-    <string name="bar_sleep_food_activity_now_0">Barra · sueño   ● comida   ◆ actividad   │ ahora %1$s</string>
+    <string name="bar_sleep_food_activity">Barra · sueño   ● comida   ◆ actividad</string>
     <string name="all_asleep_0">Todos dormidos · %1$s</string>
     <string name="shared_sleep_0_1">Sueño simultáneo %1$s — %2$s</string>
     <string name="sleep_stats_label">Estadísticas de sueño ›</string>

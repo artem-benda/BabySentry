@@ -636,7 +636,7 @@
     <string name="sleeping_longer_than_expected">उम्मीद से अधिक सो रहा है</string>
     <string name="zoom">ज़ूम</string>
     <string name="daily_rhythm">दैनिक लय ›</string>
-    <string name="bar_sleep_food_activity_now_0">पट्टी · नींद   ● आहार   ◆ गतिविधि   │ अभी %1$s</string>
+    <string name="bar_sleep_food_activity">पट्टी · नींद   ● आहार   ◆ गतिविधि</string>
     <string name="all_asleep_0">सभी सोए · %1$s</string>
     <string name="shared_sleep_0_1">साझा नींद %1$s — %2$s</string>
     <string name="sleep_stats_label">नींद के आँकड़े ›</string>
