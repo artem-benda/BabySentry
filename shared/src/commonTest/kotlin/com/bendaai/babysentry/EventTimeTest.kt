@@ -10,9 +10,12 @@ class EventTimeTest {
     @Test
     fun presetsCrossMidnightInFamilyZone() {
         val zone = TimeZone.of("Europe/Moscow")
-        val opened = "2026-01-01 00:15".parse(zone, "Время")
+        val opened = "2026-01-01 00:17".parse(zone, "Время")
         assertEquals(
-            listOf("2026-01-01 00:15", "2026-01-01 00:05", "2025-12-31 23:55", "2025-12-31 23:45"),
+            listOf(
+                "2026-01-01 00:17", "2026-01-01 00:12", "2026-01-01 00:07", "2026-01-01 00:02",
+                "2025-12-31 23:57", "2025-12-31 23:52", "2025-12-31 23:47"
+            ),
             Family(zoneId = zone.id, roundTimes = false).quickTimes(opened).map { it.stamp(zone) },
         )
     }

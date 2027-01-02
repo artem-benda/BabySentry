@@ -9,6 +9,30 @@ import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class SharedLogicDesktopTest {
+    @Test
+    fun upgradeExpandsOnlyTheOldQuickTimeDefaultsOnce() {
+        val child = Child(name = "Аня", birth = "2024-01-01", slot = 0)
+        val defaults = listOf(10, 20, 30)
+        val custom = listOf(5, 15, 30)
+        for (intervals in listOf(defaults, custom)) {
+            val file = File.createTempFile("quick-times", ".db")
+            try {
+                val old = Family(children = listOf(child), intervals = intervals)
+                Database(file.path).use { it.save(it.load(), old, timestamp()) }
+                BundledSQLiteDriver().open(file.path).use { it.execSQL("PRAGMA user_version=4") }
+                Database(file.path).use { db ->
+                    val upgraded = db.load()
+                    val expected = if (intervals == defaults) quickTimeIntervals else custom
+                    assertEquals(old.copy(intervals = expected), upgraded)
+                    db.save(upgraded, old, timestamp())
+                }
+                Database(file.path).use { assertEquals(old, it.load()) }
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
     @Test fun restartConflictAndErase() {
         val file = File.createTempFile("family",".db")
         val now = timestamp()

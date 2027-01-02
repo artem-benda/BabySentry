@@ -17,7 +17,7 @@ class Database(path: String) : AutoCloseable {
         db.execSQL("PRAGMA busy_timeout=1000")
         db.execSQL("PRAGMA secure_delete=ON")
         val version = query("PRAGMA user_version") { it.step(); it.getLong(0) }
-        check(version in 0L..4L) { Strings.unknownLogVersion }
+        check(version in 0L..5L) { Strings.unknownLogVersion }
         if (version < 3) {
             db.execSQL("BEGIN IMMEDIATE")
             try {
@@ -67,6 +67,14 @@ class Database(path: String) : AutoCloseable {
         if (version < 4) {
             db.execSQL("CREATE TABLE IF NOT EXISTS photos(event TEXT PRIMARY KEY, jpeg TEXT NOT NULL)")
             db.execSQL("PRAGMA user_version=4")
+        }
+        if (version < 5) {
+            // Expand only the previous default. Later selections of 10, 20, 30 must stick.
+            db.execSQL(
+                """UPDATE family SET payload=json_set(payload, '$.intervals', json('[5,10,15,20,25,30]'))
+                   WHERE json_extract(payload, '$.intervals')='[10,20,30]'"""
+            )
+            db.execSQL("PRAGMA user_version=5")
         }
     }
 

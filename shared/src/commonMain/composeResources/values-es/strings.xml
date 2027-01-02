@@ -517,8 +517,7 @@
     <string name="quick_time_selection">Selección rápida de hora</string>
     <string name="intervals_in_minutes_entry_buttons_show">Intervalos en minutos. Los botones muestran la hora.</string>
     <string name="interval_minutes">%1$s · %2$s min</string>
-    <string name="round_to_10_minute_intervals">Redondear a 10 minutos</string>
-    <string name="short_steps_disable_rounding">Los pasos de 5 o 15 minutos usan horas exactas.</string>
+    <string name="round_to_5_minute_intervals">Redondear a 5 minutos</string>
     <string name="current_options">Opciones actuales · </string>
     <string name="reporting_day_boundary">Límite del día del informe</string>
     <string name="end_of_day">Fin del día</string>

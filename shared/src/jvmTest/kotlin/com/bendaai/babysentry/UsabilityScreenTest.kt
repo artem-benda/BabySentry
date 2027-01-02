@@ -16,6 +16,7 @@ import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import com.bendaai.babysentry.ui.components.*
 import com.bendaai.babysentry.ui.eventeditor.EventEditorScreen
+import com.bendaai.babysentry.ui.sleepentry.SleepEntryScreen
 import com.bendaai.babysentry.ui.today.QuickSheet
 import java.io.File
 import kotlin.test.*
@@ -108,6 +109,7 @@ class UsabilityScreenTest : RussianLocaleTest() {
                                     Panel {
                                         when (sheet) {
                                             is Sheet.Editor -> EventEditorScreen(m, sheet)
+                                            is Sheet.Sleep -> SleepEntryScreen(m, sheet)
                                             is Sheet.Quick -> QuickSheet(m, sheet)
                                             else -> error("Unexpected sheet")
                                         }
@@ -150,6 +152,15 @@ class UsabilityScreenTest : RussianLocaleTest() {
                         val start = buttons("Уснул сейчас")
                         assertEquals(2, start.size)
                         assertTrue(start.all { it.boundsInRoot.height >= 48f })
+                    }
+                    if (name == "quick-times") {
+                        val labels = listOf(
+                            Strings.now0("09:47"), "09:45", "09:40", "09:35", "09:30", "09:25", "09:20"
+                        )
+                        for (label in labels) {
+                            val bounds = buttons(label).single().boundsInRoot
+                            assertTrue(bounds.width > 0 && bounds.height >= 48f, label)
+                        }
                     }
                     if (name == "past") {
                         assertFalse(nodes.any { node ->
@@ -217,6 +228,9 @@ class UsabilityScreenTest : RussianLocaleTest() {
             }
             m.selectLanguage(AppLanguage.RU)
             capture("today")
+            m.sheet = Sheet.Sleep(listOf(a.id), time, startNow = true)
+            capture("quick-times", 360, 540)
+            m.sheet = null
             capture("large", font = 1.5f)
             capture("wide", 1200, 820)
             m.tab(Page.DIARY)

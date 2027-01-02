@@ -517,8 +517,7 @@
     <string name="quick_time_selection">Quick time selection</string>
     <string name="intervals_in_minutes_entry_buttons_show">Intervals in minutes. Entry buttons show clock times.</string>
     <string name="interval_minutes">%1$s · %2$s min</string>
-    <string name="round_to_10_minute_intervals">Round to 10-minute intervals</string>
-    <string name="short_steps_disable_rounding">5 or 15 minute steps use exact times.</string>
+    <string name="round_to_5_minute_intervals">Round to 5-minute intervals</string>
     <string name="current_options">Current options · </string>
     <string name="reporting_day_boundary">Reporting day boundary</string>
     <string name="end_of_day">End of day</string>

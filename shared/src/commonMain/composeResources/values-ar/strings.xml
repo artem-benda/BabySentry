@@ -517,8 +517,7 @@
     <string name="quick_time_selection">اختيار الوقت السريع</string>
     <string name="intervals_in_minutes_entry_buttons_show">الفترات بالدقائق. تعرض الأزرار وقت الساعة.</string>
     <string name="interval_minutes">%1$s · %2$s د</string>
-    <string name="round_to_10_minute_intervals">تقريب إلى 10 دقائق</string>
-    <string name="short_steps_disable_rounding">تستخدم فترات 5 أو 15 دقيقة الوقت الدقيق.</string>
+    <string name="round_to_5_minute_intervals">تقريب إلى 5 دقائق</string>
     <string name="current_options">الخيارات الحالية · </string>
     <string name="reporting_day_boundary">حد يوم التقرير</string>
     <string name="end_of_day">نهاية اليوم</string>

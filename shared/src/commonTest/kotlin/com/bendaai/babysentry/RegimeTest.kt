@@ -20,10 +20,13 @@ class RegimeTest : RussianLocaleTest() {
     fun presetsAreLocalPastClockTimesWithAccurateFiveMinuteMode() {
         val now = at("00:07") + 32
         assertEquals(
-            listOf("00:07", "00:00", "23:50", "23:40"),
+            listOf("00:07", "00:05", "00:00", "23:55", "23:50", "23:45", "23:40"),
             f.quickTimes(now).map { it.hm(f.zone) })
-        assertEquals(at("23:50", -1), f.quickTimes(now)[2])
-        assertEquals(at("09:50"), f.quickTimes(at("10:00"))[1])
+        assertEquals(at("23:55", -1), f.quickTimes(now)[3])
+        assertEquals(
+            listOf("10:00", "09:55", "09:50", "09:45", "09:40", "09:35", "09:30"),
+            f.quickTimes(at("10:00")).map { it.hm(f.zone) }
+        )
         val selected = f.copy(intervals = listOf(5, 15, 30), roundTimes = false)
         assertEquals(
             listOf("00:07", "00:02", "23:52", "23:37"),

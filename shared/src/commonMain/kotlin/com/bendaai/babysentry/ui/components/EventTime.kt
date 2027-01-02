@@ -26,11 +26,12 @@ internal fun String.parse(zone: TimeZone, field: String, old: Long? = null): Lon
 internal fun Family.quickTimes(opened: Long): List<Long> {
     val time = opened.local(zone).time
     val base = opened - time.second
-    // Round the anchor up, then step back. The first ten-minute slot is always in the past.
-    val rounded = base + (10 - time.minute % 10) % 10 * 60L
-    return listOf(opened) + intervals.sorted().map {
-        (if (roundTimes && it % 10 == 0) rounded else base) - it * 60L
-    }.filter { it < base }.distinct().sortedDescending()
+    // Round up before subtracting so the first preset precedes the current minute.
+    val remainder = time.minute % QUICK_TIME_STEP
+    val anchor = if (roundTimes && remainder != 0) {
+        base + (QUICK_TIME_STEP - remainder) * 60L
+    } else base
+    return listOf(opened) + quickTimeIntervals.filter { it in intervals }.map { anchor - it * 60L }
 }
 
 private val shortMonths

@@ -135,6 +135,9 @@ enum class Shortcut(private val text: () -> String) {
     val label: String get() = text()
 }
 
+internal const val QUICK_TIME_STEP = 5
+internal val quickTimeIntervals = (QUICK_TIME_STEP..30 step QUICK_TIME_STEP).toList()
+
 @Serializable
 data class Family(
     val zoneId: String = TimeZone.currentSystemDefault().id,
@@ -143,7 +146,7 @@ data class Family(
     val snoozed: Map<String, Long> = emptyMap(),
     val confirmed: Set<String> = emptySet(),
     val boundary: String = "18:00",
-    val intervals: List<Int> = listOf(10, 20, 30),
+    val intervals: List<Int> = quickTimeIntervals,
     val roundTimes: Boolean = true,
     val animations: Boolean = true,
     val widgets: Boolean = false,

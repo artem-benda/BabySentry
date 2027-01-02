@@ -517,8 +517,7 @@
     <string name="quick_time_selection">快速选择时间</string>
     <string name="intervals_in_minutes_entry_buttons_show">间隔以分钟计，按钮显示具体时间。</string>
     <string name="interval_minutes">%1$s · %2$s 分钟</string>
-    <string name="round_to_10_minute_intervals">按 10 分钟取整</string>
-    <string name="short_steps_disable_rounding">选择 5 或 15 分钟时使用精确时间。</string>
+    <string name="round_to_5_minute_intervals">按 5 分钟取整</string>
     <string name="current_options">当前选项 · </string>
     <string name="reporting_day_boundary">报告日分界</string>
     <string name="end_of_day">一天结束时间</string>

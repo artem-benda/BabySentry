@@ -517,8 +517,7 @@
     <string name="quick_time_selection">समय जल्दी चुनें</string>
     <string name="intervals_in_minutes_entry_buttons_show">अंतराल मिनटों में। बटन पर घड़ी का समय दिखेगा।</string>
     <string name="interval_minutes">%1$s · %2$s मिनट</string>
-    <string name="round_to_10_minute_intervals">10 मिनट के अंतराल पर पूर्णांकित करें</string>
-    <string name="short_steps_disable_rounding">5 या 15 मिनट पर सटीक समय इस्तेमाल होता है।</string>
+    <string name="round_to_5_minute_intervals">5 मिनट के अंतराल पर पूर्णांकित करें</string>
     <string name="current_options">मौजूदा विकल्प · </string>
     <string name="reporting_day_boundary">रिपोर्ट दिन की सीमा</string>
     <string name="end_of_day">दिन का अंत</string>

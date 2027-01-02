@@ -15,7 +15,7 @@ class UsabilityTest : RussianLocaleTest() {
         val date = LocalDate.parse("2026-01-21")
         assertEquals(family.quickTimes(opened), family.timeOptions(opened, family.today(opened)))
         assertEquals(
-            listOf("00:07", "00:00", "23:50", "23:40").map { "$date $it" },
+            listOf("00:07", "00:05", "00:00", "23:55", "23:50", "23:45", "23:40").map { "$date $it" },
             family.timeOptions(opened, date).map { it.stamp(family.zone) })
     }
 
