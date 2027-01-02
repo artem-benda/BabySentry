@@ -114,6 +114,7 @@ private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
                 contentAlignment = Alignment.TopCenter
             ) {
                 val wide = maxWidth > 860.dp * LocalDensity.current.fontScale
+                val noticeHeight = maxHeight * 0.56f
                 if (m.family.children.isEmpty()) {
                     Column(
                         Modifier.widthIn(max = 540.dp).appear()
@@ -138,77 +139,51 @@ private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         m.warning?.let { ChangingText(it) { message -> Hint(message) } }
-                        NavDisplay(
-                            backStack = m.stack, modifier = Modifier.weight(1f),
-                            transitionSpec = {
-                                val from = initialState.entries.lastOrNull()?.contentKey
-                                val to = targetState.entries.lastOrNull()?.contentKey
-                                val forward =
-                                    Page.entries.indexOfFirst { it.name == to } > Page.entries.indexOfFirst { it.name == from }
-                                pageTransition(motion, if (forward) 1 else -1)
-                            },
-                            popTransitionSpec = { pageTransition(motion, -1) },
-                            onBack = { if (m.stack.size > 1) m.stack.removeAt(m.stack.lastIndex) },
-                            entryProvider = { page ->
-                                NavEntry(page, contentKey = page.name) {
-                                    Column(
-                                        Modifier.fillMaxSize().background(colors.background)
-                                            .verticalScroll(rememberScrollState()).padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        when (page) {
-                                            Page.FEED -> FeedingScreen(m, wide)
-                                            Page.TODAY -> TodayScreen(m, wide)
-                                            Page.DIARY, Page.REPORT -> DiaryScreen(
-                                                m,
-                                                page == Page.REPORT
-                                            )
+                        Box(Modifier.weight(1f)) {
+                            NavDisplay(
+                                backStack = m.stack, modifier = Modifier.fillMaxSize(),
+                                transitionSpec = {
+                                    val from = initialState.entries.lastOrNull()?.contentKey
+                                    val to = targetState.entries.lastOrNull()?.contentKey
+                                    val forward =
+                                        Page.entries.indexOfFirst { it.name == to } > Page.entries.indexOfFirst { it.name == from }
+                                    pageTransition(motion, if (forward) 1 else -1)
+                                },
+                                popTransitionSpec = { pageTransition(motion, -1) },
+                                onBack = { if (m.stack.size > 1) m.stack.removeAt(m.stack.lastIndex) },
+                                entryProvider = { page ->
+                                    NavEntry(page, contentKey = page.name) {
+                                        Column(
+                                            Modifier.fillMaxSize().background(colors.background)
+                                                .verticalScroll(rememberScrollState()).padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                        ) {
+                                            when (page) {
+                                                Page.FEED -> FeedingScreen(m, wide)
+                                                Page.TODAY -> TodayScreen(m, wide)
+                                                Page.DIARY, Page.REPORT -> DiaryScreen(
+                                                    m,
+                                                    page == Page.REPORT
+                                                )
 
-                                            Page.STATS -> SleepStatsScreen(m)
-                                            Page.SETTINGS -> SettingsScreen(m)
-                                            Page.MORE -> MoreScreen(m)
-                                            Page.PLAN -> PlanScreen(m)
-                                            Page.SOLIDS, Page.GROWTH, Page.DIAPERS -> JournalScreen(
-                                                m,
-                                                page
-                                            )
+                                                Page.STATS -> SleepStatsScreen(m)
+                                                Page.SETTINGS -> SettingsScreen(m)
+                                                Page.MORE -> MoreScreen(m)
+                                                Page.PLAN -> PlanScreen(m)
+                                                Page.SOLIDS, Page.GROWTH, Page.DIAPERS -> JournalScreen(
+                                                    m,
+                                                    page
+                                                )
 
-                                            Page.EXPORT -> ExportScreen(m)
+                                                Page.EXPORT -> ExportScreen(m)
+                                            }
                                         }
                                     }
-                                }
-                            })
-                        m.lastChange?.let { change ->
-                            Surface(
-                                Modifier.fillMaxWidth().appear(change)
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
-                                color = colors.surfaceVariant,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-                            ) {
-                                FlowRow(
-                                    Modifier.padding(horizontal = 12.dp),
-                                    itemVerticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        change.message(m.family),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Row {
-                                        change.after.singleOrNull()?.let { event ->
-                                            TextButton({ m.edit(event) }) { Text(Strings.edit) }
-                                        }
-                                        TextButton(m::undoLast) { Text(Strings.undo) }
-                                        IconButton(
-                                            m::dismissChange,
-                                            Modifier.semantics {
-                                                contentDescription = Strings.dismissMessage
-                                            }) {
-                                            Text("×")
-                                        }
-                                    }
-                                }
-                            }
+                                })
+                            UndoNotices(
+                                m,
+                                Modifier.align(Alignment.BottomCenter).heightIn(max = noticeHeight)
+                            )
                         }
                         m.addLabel?.let { label ->
                             Action(

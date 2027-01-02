@@ -51,7 +51,11 @@ interface Alerts {
     fun replace(reminders: List<Reminder>) {}
 }
 
-class Model(private val db: Database, private val alerts: Alerts) {
+class Model(
+    private val db: Database,
+    private val alerts: Alerts,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
     var family by mutableStateOf(db.load())
         private set
     // Edits outside the recent window can leave the family snapshot structurally equal.
@@ -62,8 +66,9 @@ class Model(private val db: Database, private val alerts: Alerts) {
     var sheet by mutableStateOf<Sheet?>(null)
     var error by mutableStateOf<String?>(null)
     var warning by mutableStateOf<String?>(null)
-    internal var lastChange by mutableStateOf<EntryChange?>(null)
+    internal var undoNotices by mutableStateOf<List<UndoNotice>>(emptyList())
         private set
+    internal val lastChange get() = undoNotices.lastOrNull { !it.expired }?.change
     private var lastTap: Pair<String, TimeSource.Monotonic.ValueTimeMark>? = null
     var alertStatus by mutableStateOf(Strings.checkingPermission)
     var journalChild by mutableStateOf<String?>(null)
@@ -94,7 +99,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             if (!db.changed()) return
             family = db.load()
             historyRevision++
-            lastChange = null
+            undoNotices = emptyList()
             refreshAlerts()
         } catch (_: Exception) {
             warning = Strings.couldNotRefreshDiaryRetryingAutomatically
@@ -326,7 +331,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             family.copy(events = family.events + original)
         } else family
         val next = transform(old)
-        val change = entryChange(old, next, image?.first, db)
+        val changes = entryChanges(old, next, image?.first, db)
         db.save(old, next, now, image)
         family = db.load(now)
         historyRevision++
@@ -345,7 +350,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             tab(Page.TODAY)
         }
         sheet = null
-        lastChange = change
+        updateNotices(old, next, changes)
         refreshAlerts()
         if ((next.widgets && !old.widgets) || next.children.any { c ->
                 val prior = old.children.find { it.id == c.id }
@@ -361,31 +366,48 @@ class Model(private val db: Database, private val alerts: Alerts) {
 
     fun write(vararg rows: Event) = save { it.change(rows.toList(), now) }
 
-    fun dismissChange() {
-        lastChange = null
+    private fun updateNotices(old: Family, next: Family, changes: List<EntryChange>) {
+        val affected = changes.flatMapTo(mutableSetOf()) { it.childIds }
+        if (old.confirmed != next.confirmed) {
+            val changedDays = (old.confirmed - next.confirmed) + (next.confirmed - old.confirmed)
+            changedDays.mapTo(affected) { it.substringBefore('/') }
+        }
+        // A subsequent timer, reminder or confirmation must not be overwritten by undo.
+        val retained = undoNotices.filter { notice ->
+            !notice.expired && old.zoneId == next.zoneId && old.boundary == next.boundary &&
+                notice.change.childIds.all { id ->
+                    val prior = old.children.find { it.id == id }
+                    val child = next.children.find { it.id == id }
+                    id !in affected && prior != null && child != null &&
+                        prior.nursing == child.nursing && prior.favorites == child.favorites &&
+                        old.snoozed[id] == next.snoozed[id]
+                }
+        }
+        val started = timeSource.markNow()
+        undoNotices = retained + changes.map { UndoNotice(it, started) }
+    }
+
+    internal fun dismissChange(notice: UndoNotice) {
+        undoNotices = undoNotices - notice
     }
 
     fun undoLast() {
-        val change = lastChange ?: return
+        undoNotices.lastOrNull { !it.expired }?.let(::undo)
+    }
+
+    internal fun undo(notice: UndoNotice) {
+        if (notice !in undoNotices || notice.expired) return
+        val change = notice.change
         trySave {
             now = timestamp()
             // Historical edits may fall outside the live snapshot on either side of the edit.
             val remaining = family.events.filterNot { it.id in change.ids }
             val current = family.copy(events = remaining + change.after)
-            val restored = family.copy(
-                events = remaining + change.before,
-                confirmed = change.confirmed,
-                snoozed = change.snoozed,
-                children = family.children.map { c ->
-                    val prior = change.children.first { it.id == c.id }
-                    c.copy(nursing = prior.nursing, favorites = prior.favorites)
-                },
-            )
-            db.save(current, restored, now, change.photo)
+            db.save(current, change.restore(current), now, change.photo)
             family = db.load(now)
             historyRevision++
-            lastChange = null
-            lastTap = null
+            dismissChange(notice)
+            if (lastTap?.first?.substringAfter('/') in change.childIds) lastTap = null
             refreshAlerts()
         }
     }

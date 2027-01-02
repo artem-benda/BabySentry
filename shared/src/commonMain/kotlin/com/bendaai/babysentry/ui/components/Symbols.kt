@@ -5,6 +5,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -13,6 +14,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import com.bendaai.babysentry.domain.sleep.Shortcut
 
 internal enum class Symbol(val path: String) {
+    CHECK("M4 12 L10 18 L20 6"),
+    UNDO("M9 5 L3 11 L9 17 M4 11 H15 A6 6 0 0 1 21 17 V19"),
     HOME("M3 10 L12 3 L21 10 V20 H15 V14 H9 V20 H3 Z"),
     BOTTLE("M8 9 H16 V19 Q16 21 14 21 H10 Q8 21 8 19 Z M7 9 V6 H17 V9 Z M10 6 V4 A2 2 0 0 1 14 4 V6 M8 13 H12 M8 17 H11"),
     BOOK("M12 6 Q7 3 2 5 V19 Q7 17 12 20 Q17 17 22 19 V5 Q17 3 12 6 V20"),
@@ -36,9 +39,12 @@ internal val Shortcut.symbol: Symbol
     }
 
 @Composable
-internal fun SymbolIcon(symbol: Symbol, modifier: Modifier) {
+internal fun SymbolIcon(
+    symbol: Symbol,
+    modifier: Modifier,
+    color: Color = LocalContentColor.current,
+) {
     val path = remember(symbol) { PathParser().parsePathString(symbol.path).toPath() }
-    val color = LocalContentColor.current
     Canvas(modifier) {
         scale(size.minDimension / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
             drawPath(

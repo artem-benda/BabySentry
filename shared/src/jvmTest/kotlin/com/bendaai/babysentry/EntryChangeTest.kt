@@ -4,6 +4,9 @@ import com.bendaai.babysentry.data.Database
 import com.bendaai.babysentry.domain.sleep.*
 import com.bendaai.babysentry.navigation.*
 import kotlin.test.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class EntryChangeTest {
     private val first = Child(name = "Миша", birth = "2024-01-01", slot = 0)
@@ -18,6 +21,87 @@ class EntryChangeTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun replacingOneNoticeDoesNotRestartTheOtherOrLetAnOlderActionUndoIt() {
+        Database(":memory:").use { db ->
+            val clock = TestTimeSource()
+            val m = Model(db, object : Alerts {}, clock)
+            assertTrue(m.save { it.copy(children = listOf(first, second)) })
+            val a = Event(child = first.id, kind = Kind.ACTIVITY, title = "Прогулка", start = m.now - 120)
+            val b = a.copy(id = uid(), child = second.id)
+            assertTrue(m.write(a))
+            val old = m.undoNotices.single()
+            clock += 1.seconds
+            assertTrue(m.write(b))
+            val sibling = m.undoNotices.last()
+            clock += 2.seconds
+            val edited = a.copy(title = "Купание")
+            assertTrue(m.write(edited))
+            val latest = m.undoNotices.last()
+            assertEquals(listOf(sibling, latest), m.undoNotices)
+            m.dismissChange(old)
+            m.undo(old)
+            assertEquals(edited, db.event(a.id))
+            assertEquals(3.seconds, sibling.remaining)
+            clock += 2999.milliseconds
+            assertFalse(sibling.expired)
+            clock += 1.milliseconds
+            assertTrue(sibling.expired)
+            m.undo(sibling)
+            assertEquals(b, db.event(b.id))
+            assertEquals(2.seconds, latest.remaining)
+            m.undo(latest)
+            assertEquals(a, db.event(a.id))
+            assertNull(m.lastChange)
+        }
+    }
+
+    @Test
+    fun jointSleepCanBeUndoneSeparatelyWithIndependentConfirmationsAndReminders() = withFamily { m, db ->
+        val start = m.now - 600
+        val date = m.family.reportDate(start)
+        val a = m.family.key(first, date)
+        val b = m.family.key(second, date)
+        val reminders = mapOf(first.id to m.now + 120, second.id to m.now + 240)
+        assertTrue(m.save { it.copy(confirmed = setOf(a, b), snoozed = reminders) })
+        val naps = listOf(first, second).map { Event(child = it.id, kind = Kind.DAY, start = start) }
+        assertTrue(m.write(*naps.toTypedArray()))
+        assertEquals(2, m.undoNotices.size)
+        val firstNotice = m.undoNotices.single { it.change.childId == first.id }
+        m.undo(firstNotice)
+        val partial = db.load()
+        assertEquals(listOf(naps.last()), partial.events)
+        assertEquals(setOf(a), partial.confirmed)
+        assertEquals(reminders - second.id, partial.snoozed)
+        assertEquals(second.id, m.undoNotices.single().change.childId)
+        m.undoLast()
+        val restored = db.load()
+        assertTrue(restored.events.isEmpty())
+        assertEquals(setOf(a, b), restored.confirmed)
+        assertEquals(reminders, restored.snoozed)
+    }
+
+    @Test
+    fun undoForOneChildLeavesTheOtherFinishedFeedAndFavoritesIntact() = withFamily { m, db ->
+        val timer = NursingTimer(m.now - 180, BreastSide.LEFT)
+        assertTrue(m.save { f -> f.updateChild(second.id) { it.copy(nursing = timer) } })
+        assertTrue(m.recordDiaper(first.id, Diaper.DRY))
+        val diaper = m.undoNotices.single()
+        assertTrue(m.save { family ->
+            val finished = family.finishFeed(second.id, m.now)
+            val favorite = finished.events.single { it.child == second.id }.favorite()
+            finished.updateChild(second.id) { it.copy(favorites = listOf(favorite)) }
+        })
+        m.undo(diaper)
+        val child = db.load().children.last()
+        assertNull(child.nursing)
+        assertEquals(1, child.favorites.size)
+        assertEquals(Kind.FEED, db.load().events.single().kind)
+        m.undoLast()
+        assertEquals(timer, db.load().children.last().nursing)
+        assertTrue(db.load().children.last().favorites.isEmpty())
     }
 
     @Test
