@@ -611,6 +611,10 @@
     <string name="compare_by_month">महीने के अनुसार तुलना करें</string>
     <string name="age_column">उम्र</string>
     <string name="sleep_table_note">उम्र पूरे हो चुके महीनों में है। एक आयु वर्ग के लिए एक ही सीमा है। हर बच्चे की नींद की ज़रूरत अलग होती है।</string>
+    <string name="sleep_all_metrics">सभी आँकड़े</string>
+    <string name="sleep_compare_totals">दैनिक कुल की तुलना</string>
+    <string name="sleep_breakdown_note">दिन और रात की कुल नींद के आँकड़े CHOP से और झपकियों की संख्या HSE से ली गई है। 25 महीने से तीनों आँकड़े HSE से हैं। प्रकाशित उम्रों के बीच पिछली उम्र का मान दिखता है। डैश का मतलब है कि आँकड़े उपलब्ध नहीं हैं।</string>
+    <string name="hse_from_two_years">HSE • 2 साल से</string>
     <string name="sleep_sources">स्रोत</string>
     <string name="chop_day_and_night">CHOP • दिन और रात</string>
     <string name="hse_naps">HSE • झपकियाँ</string>

@@ -33,7 +33,7 @@ class SleepGuideSettingsTest : RussianLocaleTest() {
             val birth = model.family.today(model.now).minus(6, DateTimeUnit.MONTH)
             val child = Child(name = "Миша", birth = birth.toString(), slot = 0)
             assertTrue(model.save { it.copy(children = listOf(child)) })
-            val scene = ImageComposeScene(390, 1020) {
+            val scene = ImageComposeScene(390, 1230) {
                 MaterialTheme(colorScheme = Night) {
                     Surface(color = Night.background) {
                         Column(
@@ -67,26 +67,42 @@ class SleepGuideSettingsTest : RussianLocaleTest() {
                     Strings.ageMonths(age) in labels
                 )
             }
+
+            fun checkMonth(month: Int, vararg values: String) {
+                val age = Strings.ageMonths(month)
+                val row = nodes().single { age in it.labels() }
+                assertEquals(listOf(age) + values, row.labels())
+            }
+
             try {
                 tap("Сравнить по месяцам")
                 checkYear(0)
+                checkMonth(0, "14–17 ч", "≈ 8 ч", "8–9 ч", "—")
+                checkMonth(5, "12–16 ч", "4–5 ч", "9–10 ч", "≈ 4")
+                tap(Strings.sleepCompareTotals)
                 val labels = nodes().flatMap { it.labels() }
                 assertEquals(4, labels.count { it == "—" })
                 assertEquals(8, labels.count { it == "12–15 ч" })
                 tap("12–23 мес.")
+                tap(Strings.sleepAllMetrics)
                 checkYear(12)
+                checkMonth(12, "11–14 ч", "≈ 3 ч", "≈ 11 ч", "1–2")
+                checkMonth(18, "11–14 ч", "≈ 150 мин", "≈ 11 ч", "≈ 1")
                 tap("24–35 мес.")
                 checkYear(24)
+                checkMonth(24, "11–14 ч", "≈ 2 ч", "≈ 11 ч", "≈ 1")
+                checkMonth(35, "11–14 ч", "≈ 1 ч", "11–12 ч", "≈ 1")
                 assertEquals(SleepGuide.WHO, db.load().sleepGuide)
                 tap("0–11 мес.")
                 tap("NSF")
                 assertEquals(SleepGuide.NSF, db.load().sleepGuide)
-                nodes()
+                checkMonth(6, "12–15 ч", "≈ 4 ч", "≈ 10 ч", "≈ 3")
                 val dir = File("build/reports/ux").apply { mkdirs() }
                 scene.render(System.nanoTime() + 500_000_000L).use {
                     File(dir, "sleep-guides.png").writeBytes(assertNotNull(it.encodeToData()).bytes)
                 }
                 tap("AASM")
+                checkMonth(2, "—", "≈ 7 ч", "8–9 ч", "≈ 4")
                 assertEquals(SleepGuide.AASM, Model(db, object : Alerts {}).family.sleepGuide)
                 tap(Strings.hideLabel)
                 assertFalse(nodes().any { "0 мес." in it.labels() })

@@ -6,6 +6,19 @@ import kotlin.test.*
 
 class SleepGuideTest {
     @Test
+    fun dayNightAndNapReferencesCoverTheThirdYearUsingHse() {
+        for (guide in SleepGuide.entries) {
+            assertEquals(Reference(24, 120), reference(24, 1, guide))
+            for (age in 25..35) {
+                assertEquals(Reference(25, 60), reference(age, 1, guide))
+                assertEquals(Reference(25, 660, 720), reference(age, 2, guide))
+                assertEquals(Reference(25, 1), reference(age, 3, guide))
+            }
+            for (metric in 0..3) assertNull(reference(36, metric, guide))
+        }
+    }
+
+    @Test
     fun dailyRangesCoverOnlyPublishedAgesWithinTheFirstThreeYears() {
         for (guide in SleepGuide.entries) {
             assertNull(guide.daily(-1))

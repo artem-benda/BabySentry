@@ -16,6 +16,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bendaai.babysentry.domain.sleep.*
 
+internal val sleepBreakdownSources
+    get() = listOf(
+        Strings.chopDayAndNight to "https://www.chop.edu/primary-care/infant-sleep",
+        Strings.hseNaps to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
+        Strings.hseFrom6Months to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/",
+        Strings.hseFromTwoYears to "https://www2.hse.ie/babies-children/sleep/2-to-5-years/"
+    )
+
 internal fun Reference.caption(metric: Int): String {
     val unit = when {
         metric == 3 -> ""

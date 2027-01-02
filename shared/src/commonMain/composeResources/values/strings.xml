@@ -611,6 +611,10 @@
     <string name="compare_by_month">Compare by month</string>
     <string name="age_column">Age</string>
     <string name="sleep_table_note">Age in completed months. Each range applies to the whole age group. Individual sleep needs vary.</string>
+    <string name="sleep_all_metrics">All metrics</string>
+    <string name="sleep_compare_totals">Compare daily totals</string>
+    <string name="sleep_breakdown_note">Day and night are approximate totals from CHOP. Nap counts come from HSE. From 25 months, HSE provides all three. Between ages listed by the source, the earlier age is shown. A dash means no data.</string>
+    <string name="hse_from_two_years">HSE • From age 2</string>
     <string name="sleep_sources">Sources</string>
     <string name="chop_day_and_night">CHOP • Day and night</string>
     <string name="hse_naps">HSE • Naps</string>

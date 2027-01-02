@@ -1,7 +1,9 @@
 package com.bendaai.babysentry.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -68,15 +71,47 @@ private fun MonthlyComparison(selected: SleepGuide, ages: List<Int>) {
         mutableIntStateOf(yearBands.indexOfFirst { band -> ages.any { it in band } }
             .coerceAtLeast(0))
     }
+    var showMetrics by remember { mutableStateOf(true) }
+    Choices(
+        listOf(Strings.sleepAllMetrics, Strings.sleepCompareTotals),
+        if (showMetrics) 0 else 1
+    ) { showMetrics = it == 0 }
     Choices(yearBands.map { Strings.ageMonths("${it.first}–${it.last}") }, year) { year = it }
-    Column(Modifier.widthIn(max = 540.dp)) {
-        ComparisonRow(selected)
-        HorizontalDivider(color = colors.outlineVariant)
-        for (month in yearBands[year]) {
-            ComparisonRow(selected, month, month in ages)
+
+    val headers = if (showMetrics) {
+        listOf(
+            "${Strings.dailyTotal}\n${selected.shortName}",
+            Strings.day,
+            Strings.night,
+            Strings.naps
+        )
+    } else {
+        SleepGuide.entries.map { it.shortName }
+    }
+    val highlighted = if (showMetrics) 0 else SleepGuide.entries.indexOf(selected)
+    BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxWidth()) {
+        val minWidth = (if (showMetrics) 300.dp else 264.dp) * LocalDensity.current.fontScale
+        Column(Modifier.horizontalScroll(rememberScrollState()).width(maxOf(maxWidth, minWidth))) {
+            ComparisonRow(Strings.ageColumn, headers, highlighted, header = true)
+            HorizontalDivider(color = colors.outlineVariant)
+            for (month in yearBands[year]) {
+                val values = if (showMetrics) {
+                    headers.indices.map { metric ->
+                        reference(month, metric, selected)?.caption(metric) ?: "—"
+                    }
+                } else {
+                    SleepGuide.entries.map { it.daily(month)?.caption(0) ?: "—" }
+                }
+                ComparisonRow(
+                    Strings.ageMonths(month),
+                    values,
+                    highlighted,
+                    current = month in ages
+                )
+            }
         }
     }
-    Hint(Strings.sleepTableNote)
+    Hint(if (showMetrics) Strings.sleepBreakdownNote else Strings.sleepTableNote)
     val uri = LocalUriHandler.current
     FlowRow {
         Box(
@@ -86,11 +121,22 @@ private fun MonthlyComparison(selected: SleepGuide, ages: List<Int>) {
         for (guide in SleepGuide.entries) {
             TextButton({ uri.openUri(guide.url) }) { Text("${guide.shortName} ↗") }
         }
+        if (showMetrics) {
+            sleepBreakdownSources.forEach { (label, url) ->
+                TextButton({ uri.openUri(url) }) { Text("$label ↗") }
+            }
+        }
     }
 }
 
 @Composable
-private fun ComparisonRow(selected: SleepGuide, month: Int? = null, current: Boolean = false) {
+private fun ComparisonRow(
+    age: String,
+    cells: List<String>,
+    highlighted: Int,
+    header: Boolean = false,
+    current: Boolean = false
+) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
             .background(
@@ -101,19 +147,19 @@ private fun ComparisonRow(selected: SleepGuide, month: Int? = null, current: Boo
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            if (month == null) Strings.ageColumn else Strings.ageMonths(month),
+            age,
             Modifier.weight(1f), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal
         )
-        for (guide in SleepGuide.entries) {
-            val active = guide == selected
+        cells.forEachIndexed { index, value ->
+            val active = index == highlighted
             Text(
-                if (month == null) guide.shortName else guide.daily(month)?.caption(0) ?: "—",
+                value,
                 Modifier.weight(1f), textAlign = TextAlign.Center,
                 color = if (active) colors.primary else colors.onSurface,
-                fontWeight = if (active || month == null) FontWeight.Bold else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyMedium
+                fontWeight = if (active || header) FontWeight.Bold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }

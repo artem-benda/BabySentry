@@ -226,12 +226,12 @@ fun SleepStatsScreen(m: Model) {
     }
     val uri = LocalUriHandler.current
     Hint(Strings.sourcesSleepDistributionAndCountsAre)
-    listOf(
-        Strings.sleepDurationSource(f.sleepGuide.shortName) to f.sleepGuide.url,
-        Strings.chopDayAndNight to "https://www.chop.edu/primary-care/infant-sleep",
-        Strings.hseNaps to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
-        Strings.hseFrom6Months to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"
-    ).forEach { (label,url) -> TextButton({ uri.openUri(url) }) { Text(label) } }
+    TextButton({ uri.openUri(f.sleepGuide.url) }) {
+        Text(Strings.sleepDurationSource(f.sleepGuide.shortName))
+    }
+    sleepBreakdownSources.forEach { (label, url) ->
+        TextButton({ uri.openUri(url) }) { Text(label) }
+    }
 }
 
 // One clock for all children in a chart. Keep the total delay bounded even over 30 days.

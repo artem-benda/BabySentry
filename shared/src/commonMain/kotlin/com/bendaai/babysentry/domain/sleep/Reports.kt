@@ -37,42 +37,45 @@ fun Child.age(date: LocalDate): Int {
     return if (birthDate.plus(months, DateTimeUnit.MONTH) > date) months - 1 else months
 }
 
+// Keep the 24-month CHOP point, then use HSE's 2–3 year guidance.
+private val sleepBreakdown = mapOf(
+    1 to listOf(
+        Reference(0, 480),
+        Reference(1, 420),
+        Reference(3, 240, 300),
+        Reference(6, 240),
+        Reference(9, 180),
+        Reference(12, 180),
+        Reference(18, 150),
+        Reference(24, 120),
+        Reference(25, 60)
+    ),
+    2 to listOf(
+        Reference(0, 480, 540),
+        Reference(1, 480, 540),
+        Reference(3, 540, 600),
+        Reference(6, 600),
+        Reference(9, 660),
+        Reference(12, 660),
+        Reference(18, 660),
+        Reference(24, 660),
+        Reference(25, 660, 720)
+    ),
+    3 to listOf(
+        Reference(2, 4),
+        Reference(6, 3),
+        Reference(9, 2),
+        Reference(12, 1, 2),
+        Reference(18, 1),
+        Reference(24, 1),
+        Reference(25, 1)
+    ),
+)
+
 fun reference(age: Int, metric: Int, guide: SleepGuide = SleepGuide.WHO): Reference? {
     if (metric == 0) return guide.daily(age)
-    if (age !in 0..24) return null
-    val rows = when (metric) {
-        1 -> listOf(
-            Reference(0, 480),
-            Reference(1, 420),
-            Reference(3, 240, 300),
-            Reference(6, 240),
-            Reference(9, 180),
-            Reference(12, 180),
-            Reference(18, 150),
-            Reference(24, 120)
-        )
-
-        2 -> listOf(
-            Reference(0, 480, 540),
-            Reference(1, 480, 540),
-            Reference(3, 540, 600),
-            Reference(6, 600),
-            Reference(9, 660),
-            Reference(12, 660),
-            Reference(18, 660),
-            Reference(24, 660)
-        )
-
-        else -> listOf(
-            Reference(2, 4),
-            Reference(6, 3),
-            Reference(9, 2),
-            Reference(12, 1, 2),
-            Reference(18, 1),
-            Reference(24, 1)
-        )
-    }
-    return rows.lastOrNull { it.month <= age }
+    if (age !in 0..35) return null
+    return sleepBreakdown[metric]?.lastOrNull { it.month <= age }
 }
 
 data class Report(

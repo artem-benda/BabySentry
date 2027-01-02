@@ -611,6 +611,10 @@
     <string name="compare_by_month">Comparar por mes</string>
     <string name="age_column">Edad</string>
     <string name="sleep_table_note">Edad en meses cumplidos. El intervalo se aplica a todo el grupo de edad. Las necesidades de sueño varían.</string>
+    <string name="sleep_all_metrics">Todos los datos</string>
+    <string name="sleep_compare_totals">Comparar totales</string>
+    <string name="sleep_breakdown_note">CHOP indica el tiempo de sueño diurno y nocturno. HSE indica el número de siestas y, desde los 25 meses, los tres valores. Entre edades publicadas se usan los datos de la edad anterior. Un guion indica que no hay datos.</string>
+    <string name="hse_from_two_years">HSE • Desde los 2 años</string>
     <string name="sleep_sources">Fuentes</string>
     <string name="chop_day_and_night">CHOP • Día y noche</string>
     <string name="hse_naps">HSE • Siestas</string>

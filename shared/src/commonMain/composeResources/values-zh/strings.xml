@@ -611,6 +611,10 @@
     <string name="compare_by_month">按月龄比较</string>
     <string name="age_column">月龄</string>
     <string name="sleep_table_note">月龄按满月计算。同一年龄组采用相同的范围，每个孩子的睡眠需求有所不同。</string>
+    <string name="sleep_all_metrics">全部指标</string>
+    <string name="sleep_compare_totals">比较每日总量</string>
+    <string name="sleep_breakdown_note">白天和夜间的睡眠总时长来自 CHOP，小睡次数来自 HSE。满 25 个月起，三项数据均来自 HSE。两个已公布月龄之间沿用前一个月龄的参考值。横线表示暂无数据。</string>
+    <string name="hse_from_two_years">HSE • 2 岁起</string>
     <string name="sleep_sources">来源</string>
     <string name="chop_day_and_night">CHOP • 昼夜</string>
     <string name="hse_naps">HSE • 小睡次数</string>

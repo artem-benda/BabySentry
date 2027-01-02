@@ -611,6 +611,10 @@
     <string name="compare_by_month">Сравнить по месяцам</string>
     <string name="age_column">Возраст</string>
     <string name="sleep_table_note">Возраст указан в полных месяцах. Диапазон общий для всей возрастной группы. Потребность во сне индивидуальна.</string>
+    <string name="sleep_all_metrics">Все показатели</string>
+    <string name="sleep_compare_totals">Сравнить источники</string>
+    <string name="sleep_breakdown_note">Длительность сна днём и ночью указана по CHOP, число дневных снов — по HSE. С 25 месяцев все три показателя даёт HSE. До следующей возрастной отметки действует предыдущий ориентир. Прочерк означает, что данных нет.</string>
+    <string name="hse_from_two_years">HSE • от 2 лет</string>
     <string name="sleep_sources">Источники</string>
     <string name="chop_day_and_night">CHOP • день и ночь</string>
     <string name="hse_naps">HSE • дневные сны</string>

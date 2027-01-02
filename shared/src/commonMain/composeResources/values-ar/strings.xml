@@ -611,6 +611,10 @@
     <string name="compare_by_month">مقارنة حسب الشهر</string>
     <string name="age_column">العمر</string>
     <string name="sleep_table_note">العمر بالأشهر المكتملة. ينطبق النطاق على الفئة العمرية بأكملها. تختلف احتياجات النوم من طفل لآخر.</string>
+    <string name="sleep_all_metrics">كل المؤشرات</string>
+    <string name="sleep_compare_totals">مقارنة المجموع اليومي</string>
+    <string name="sleep_breakdown_note">إجمالي النوم نهارًا وليلًا من CHOP وعدد القيلولات من HSE. بدءًا من 25 شهرًا، تأتي القيم الثلاث من HSE. بين الأعمار المنشورة تُستخدم قيم العمر السابق. تعني الشرطة عدم توفر بيانات.</string>
+    <string name="hse_from_two_years">HSE • من عمر سنتين</string>
     <string name="sleep_sources">المصادر</string>
     <string name="chop_day_and_night">CHOP • الليل والنهار</string>
     <string name="hse_naps">HSE • القيلولات</string>

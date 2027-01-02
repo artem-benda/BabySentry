@@ -136,7 +136,7 @@ class SharedCommonTest : RussianLocaleTest() {
         assertEquals(840,reference(3,0)?.low)
         assertEquals(720,reference(4,0)?.low)
         assertNull(reference(36,0))
-        assertNull(reference(25,1))
+        assertNull(reference(36, 1))
     }
 
     @Test fun feedingChoices() {
