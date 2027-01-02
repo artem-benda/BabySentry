@@ -181,8 +181,12 @@ internal fun BottleControls(m: Model, child: Child) {
         Text(Strings.bottle, fontWeight = FontWeight.SemiBold)
         Choices(listOf(Strings.formula, Strings.expressedMilk), types.indexOf(food)) { food = types[it] }
         if (volumes.isNotEmpty()) {
-            Choices(volumes.map { Strings.volumeMlMessage(it.numberText()) }, volumes.indexOfFirst { it == ml }) {
-                amount = volumes[it].numberText()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                volumes.forEach { volume ->
+                    PresetChip(Strings.volumeMlMessage(volume.numberText()), volume == ml) {
+                        amount = volume.numberText()
+                    }
+                }
             }
         }
         val largeText = LocalDensity.current.fontScale > 1.15f

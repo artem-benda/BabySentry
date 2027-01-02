@@ -226,6 +226,15 @@
     <string name="add_milestone">Add milestone</string>
     <string name="add_activity">Add activity</string>
     <string name="add_sleep">Add sleep</string>
+    <string name="choose_event_child">Choose a child</string>
+    <string name="add_nap">Add nap</string>
+    <string name="add_night_sleep">Add night sleep</string>
+    <string name="add_diaper">Add diaper change</string>
+    <string name="food_kind">Feeding type</string>
+    <string name="favorites_and_recent">Favorites and recent</string>
+    <string name="favorite_label">Favorite</string>
+    <string name="recent_label">Recent</string>
+    <string name="save_favorite">Save to favorites</string>
     <string name="add_entry">Add entry</string>
     <string name="grams">g</string>
     <string name="could_not_update_notifications_check_permissions">Could not update notifications. Check permissions.</string>
@@ -320,8 +329,6 @@
     <string name="no_entries_yet">No entries yet</string>
     <string name="no_results">No results</string>
     <string name="show_more_0_left">Show more · %1$s left</string>
-    <string name="favorites_0">Favorites · %1$s</string>
-    <string name="recent_0">Recent · %1$s</string>
     <string name="enter_start_time">Enter start time</string>
     <string name="start_is_in_the_future">Start is in the future</string>
     <string name="before_birth">Before birth</string>
@@ -339,7 +346,6 @@
     <string name="first_word">First word</string>
     <string name="monthly_photo">Monthly photo</string>
     <string name="name">Name</string>
-    <string name="all_options">All options</string>
     <string name="timer_0">Timer · %1$s</string>
     <string name="enter_time_manually_instead">Enter time manually instead</string>
     <string name="manual_input_replaces_the_timer_and">Manual input replaces the timer and side breakdown.</string>
@@ -349,7 +355,6 @@
     <string name="feeding_would_end_in_the_future">Feeding would end in the future. Change the start.</string>
     <string name="amount_optional">Amount • optional</string>
     <string name="enter_0_or_more">Enter 0 or more</string>
-    <string name="save_to_favorites_0">Save to favorites · %1$s</string>
     <string name="add_photo">Add photo</string>
     <string name="replace_photo">Replace photo</string>
     <string name="could_not_open_photo">Could not open photo</string>

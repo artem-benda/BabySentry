@@ -226,6 +226,15 @@
     <string name="add_milestone">添加里程碑</string>
     <string name="add_activity">添加活动</string>
     <string name="add_sleep">添加睡眠</string>
+    <string name="choose_event_child">请选择孩子</string>
+    <string name="add_nap">添加小睡</string>
+    <string name="add_night_sleep">添加夜间睡眠</string>
+    <string name="add_diaper">添加换尿布记录</string>
+    <string name="food_kind">喂养类型</string>
+    <string name="favorites_and_recent">收藏和最近使用</string>
+    <string name="favorite_label">收藏</string>
+    <string name="recent_label">最近使用</string>
+    <string name="save_favorite">添加到收藏</string>
     <string name="add_entry">添加记录</string>
     <string name="grams">克</string>
     <string name="could_not_update_notifications_check_permissions">通知更新失败，请检查权限。</string>
@@ -320,8 +329,6 @@
     <string name="no_entries_yet">暂无记录</string>
     <string name="no_results">未找到结果</string>
     <string name="show_more_0_left">显示更多 · 剩余 %1$s 条</string>
-    <string name="favorites_0">收藏 · %1$s</string>
-    <string name="recent_0">最近 · %1$s</string>
     <string name="enter_start_time">填写开始时间</string>
     <string name="start_is_in_the_future">开始时间在未来</string>
     <string name="before_birth">早于出生日期</string>
@@ -339,7 +346,6 @@
     <string name="first_word">第一个词</string>
     <string name="monthly_photo">每月照片</string>
     <string name="name">名称</string>
-    <string name="all_options">全部选项</string>
     <string name="timer_0">计时 · %1$s</string>
     <string name="enter_time_manually_instead">改为手动输入</string>
     <string name="manual_input_replaces_the_timer_and">手动输入会覆盖计时和两侧时长。</string>
@@ -349,7 +355,6 @@
     <string name="feeding_would_end_in_the_future">喂养将在未来结束，请修改开始时间。</string>
     <string name="amount_optional">数量 • 可选</string>
     <string name="enter_0_or_more">请输入不小于 0 的数字</string>
-    <string name="save_to_favorites_0">收藏 · %1$s</string>
     <string name="add_photo">添加照片</string>
     <string name="replace_photo">替换照片</string>
     <string name="could_not_open_photo">无法打开照片</string>

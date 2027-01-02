@@ -3,12 +3,17 @@ package com.bendaai.babysentry.ui.components
 import com.bendaai.babysentry.Strings
 import com.bendaai.babysentry.AppLanguage
 import com.bendaai.babysentry.Languages
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.bendaai.babysentry.domain.sleep.*
@@ -102,45 +107,66 @@ internal fun EventTimeField(
         today.shift(-1) -> Strings.yesterday0(stamp)
         else -> stamp
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label)
+            Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             TextButton({ calendar = true }) { Text("$day ▾") }
             if (optional) TextButton({ change(""); expanded = false }) { Text(Strings.remove) }
+            IconButton(
+                { manual = !manual },
+                Modifier.semantics {
+                    contentDescription = Strings.enterDateAndTimeManually
+                    selected = manual
+                }
+            ) { Text("✎") }
         }
-        val times = remember(opened, date, family.intervals, family.roundTimes, zone) {
-            family.timeOptions(opened, date)
-        }
-        Choices(times.map { t ->
-            when {
-                t == opened -> Strings.now0(t.hm(zone))
-                family.today(t) != date -> Strings.yesterday0Formatted(t.hm(zone))
-                else -> t.hm(zone)
-            }
-        }, times.indexOfFirst { it.stamp(zone) == value }) { change(times[it].stamp(zone)) }
         fun step(seconds: Long) {
             val base = current ?: family.edge(date, opened.hm(zone))
             change((base + seconds).stamp(zone))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(
-                "−1",
-                Modifier.semantics { contentDescription = Strings.oneMinuteEarlier }) { step(-60) }
-            Action(hm.ifBlank { Strings.time }, Modifier.weight(1f).semantics {
-                contentDescription = Strings.selectTime01(label, hm)
-            }) { clock = true }
-            Action("+1", Modifier.semantics { contentDescription = Strings.oneMinuteLater }) {
-                step(
-                    60
-                )
+        Surface(color = colors.background, shape = RoundedCornerShape(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    { step(-60) },
+                    Modifier.semantics { contentDescription = Strings.oneMinuteEarlier }
+                ) { Text("−1", fontSize = 16.sp) }
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { clock = true }
+                        .semantics { contentDescription = Strings.selectTime01(label, hm) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(hm.ifBlank { Strings.time }, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(
+                    { step(60) },
+                    Modifier.semantics { contentDescription = Strings.oneMinuteLater }
+                ) { Text("+1", fontSize = 16.sp) }
             }
-            IconButton(
-                { manual = !manual },
-                Modifier.semantics { contentDescription = Strings.enterDateAndTimeManually }) {
-                Text("✎")
+        }
+        val times = remember(opened, date, family.intervals, family.roundTimes, zone) {
+            family.timeOptions(opened, date)
+        }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            maxItemsInEachRow = 4,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            times.forEach { time ->
+                val caption = when {
+                    time == opened -> Strings.now.replaceFirstChar { it.uppercase() }
+                    family.today(time) != date -> Strings.yesterday0Formatted(time.hm(zone))
+                    else -> time.hm(zone)
+                }
+                PresetChip(
+                    caption, time.stamp(zone) == value, Modifier.weight(1f),
+                    stretch = true,
+                    description = if (time == opened) Strings.now0(time.hm(zone)) else null
+                ) { change(time.stamp(zone)) }
             }
         }
         if (manual) {

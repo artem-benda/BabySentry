@@ -193,7 +193,7 @@ class FeedingScreenTest : RussianLocaleTest() {
         val scene = ImageComposeScene(480, 1500) {
             MotionProvider(false) {
                 MaterialTheme(colorScheme = Night) {
-                    Column { EventEditorScreen(m, editor) }
+                    EventEditorScreen(m, editor) {}
                 }
             }
         }

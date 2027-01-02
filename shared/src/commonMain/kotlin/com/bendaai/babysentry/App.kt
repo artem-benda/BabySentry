@@ -226,27 +226,24 @@ private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
         m.sheet?.let { sheet ->
             var dismiss by remember(sheet) { mutableStateOf(false) }
             fun close() {
-                if (sheet is Sheet.Quick) m.sheet = null else dismiss = true
+                if (sheet is Sheet.Quick || sheet is Sheet.PickKind) m.sheet = null else dismiss = true
             }
             Dialog({ close() }, DialogProperties(usePlatformDefaultWidth = false)) {
                 Box(
                     Modifier.fillMaxSize().safeDrawingPadding(),
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    Panel(
-                        Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        TextButton(
-                            { close() },
-                            Modifier.align(Alignment.End)
-                        ) { Text(Strings.closeLabel) }
+                    Box(Modifier.widthIn(max = 540.dp).appear(sheet, distance = 56.dp)) {
                         when (sheet) {
-                            is Sheet.Quick -> QuickSheet(m, sheet)
-                            is Sheet.Profile -> ProfilesScreen(m, sheet.child)
-                            is Sheet.SleepChange -> SleepActionScreen(m, sheet)
-                            is Sheet.Sleep -> SleepEntryScreen(m, sheet)
-                            is Sheet.Editor -> EventEditorScreen(m, sheet)
+                            is Sheet.PickKind -> EventKindPicker(m, sheet, ::close)
+                            is Sheet.Editor -> EventEditorScreen(m, sheet, ::close)
+                            is Sheet.SleepChange -> SleepActionScreen(m, sheet, ::close)
+                            is Sheet.Sleep -> SleepEntryScreen(m, sheet, ::close)
+                            is Sheet.Quick, is Sheet.Profile -> Panel(Modifier.verticalScroll(rememberScrollState())) {
+                                TextButton(::close, Modifier.align(Alignment.End)) { Text(Strings.closeLabel) }
+                                if (sheet is Sheet.Quick) QuickSheet(m, sheet)
+                                if (sheet is Sheet.Profile) ProfilesScreen(m, sheet.child)
+                            }
                         }
                     }
                 }

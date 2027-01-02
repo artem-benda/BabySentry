@@ -226,6 +226,15 @@
     <string name="add_milestone">उपलब्धि जोड़ें</string>
     <string name="add_activity">गतिविधि जोड़ें</string>
     <string name="add_sleep">नींद जोड़ें</string>
+    <string name="choose_event_child">बच्चा चुनें</string>
+    <string name="add_nap">झपकी जोड़ें</string>
+    <string name="add_night_sleep">रात की नींद जोड़ें</string>
+    <string name="add_diaper">डायपर बदलना दर्ज करें</string>
+    <string name="food_kind">आहार का प्रकार</string>
+    <string name="favorites_and_recent">पसंदीदा और हाल के</string>
+    <string name="favorite_label">पसंदीदा</string>
+    <string name="recent_label">हाल का</string>
+    <string name="save_favorite">पसंदीदा में सहेजें</string>
     <string name="add_entry">रिकॉर्ड जोड़ें</string>
     <string name="grams">ग्राम</string>
     <string name="could_not_update_notifications_check_permissions">सूचनाएँ अपडेट नहीं हुईं। अनुमतियाँ जाँचें।</string>
@@ -320,8 +329,6 @@
     <string name="no_entries_yet">अभी कोई रिकॉर्ड नहीं</string>
     <string name="no_results">कोई परिणाम नहीं</string>
     <string name="show_more_0_left">और दिखाएँ · %1$s बाकी</string>
-    <string name="favorites_0">पसंदीदा · %1$s</string>
-    <string name="recent_0">हाल के · %1$s</string>
     <string name="enter_start_time">शुरुआत का समय डालें</string>
     <string name="start_is_in_the_future">शुरुआत भविष्य में है</string>
     <string name="before_birth">जन्म से पहले</string>
@@ -339,7 +346,6 @@
     <string name="first_word">पहला शब्द</string>
     <string name="monthly_photo">महीने की फ़ोटो</string>
     <string name="name">नाम</string>
-    <string name="all_options">सभी विकल्प</string>
     <string name="timer_0">टाइमर · %1$s</string>
     <string name="enter_time_manually_instead">समय खुद डालें</string>
     <string name="manual_input_replaces_the_timer_and">खुद भरने पर टाइमर और दोनों ओर के समय बदल जाएँगे।</string>
@@ -349,7 +355,6 @@
     <string name="feeding_would_end_in_the_future">आहार का अंत भविष्य में है। शुरुआत बदलें।</string>
     <string name="amount_optional">मात्रा • वैकल्पिक</string>
     <string name="enter_0_or_more">0 या अधिक डालें</string>
-    <string name="save_to_favorites_0">पसंदीदा में रखें · %1$s</string>
     <string name="add_photo">फ़ोटो जोड़ें</string>
     <string name="replace_photo">फ़ोटो बदलें</string>
     <string name="could_not_open_photo">फ़ोटो नहीं खुली</string>

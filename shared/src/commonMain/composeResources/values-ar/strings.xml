@@ -226,6 +226,15 @@
     <string name="add_milestone">إضافة إنجاز</string>
     <string name="add_activity">إضافة نشاط</string>
     <string name="add_sleep">إضافة نوم</string>
+    <string name="choose_event_child">اختر طفلًا</string>
+    <string name="add_nap">إضافة قيلولة</string>
+    <string name="add_night_sleep">إضافة نوم ليلي</string>
+    <string name="add_diaper">إضافة تغيير حفاض</string>
+    <string name="food_kind">نوع التغذية</string>
+    <string name="favorites_and_recent">المفضلة والأخيرة</string>
+    <string name="favorite_label">مفضلة</string>
+    <string name="recent_label">أخيرة</string>
+    <string name="save_favorite">حفظ في المفضلة</string>
     <string name="add_entry">إضافة سجل</string>
     <string name="grams">غ</string>
     <string name="could_not_update_notifications_check_permissions">تعذر تحديث الإشعارات. تحقق من الأذونات.</string>
@@ -320,8 +329,6 @@
     <string name="no_entries_yet">لا سجلات بعد</string>
     <string name="no_results">لا نتائج</string>
     <string name="show_more_0_left">عرض المزيد · المتبقي %1$s</string>
-    <string name="favorites_0">المفضلة · %1$s</string>
-    <string name="recent_0">الأخيرة · %1$s</string>
     <string name="enter_start_time">أدخل وقت البدء</string>
     <string name="start_is_in_the_future">البداية في المستقبل</string>
     <string name="before_birth">قبل الميلاد</string>
@@ -339,7 +346,6 @@
     <string name="first_word">أول كلمة</string>
     <string name="monthly_photo">صورة الشهر</string>
     <string name="name">الاسم</string>
-    <string name="all_options">كل الخيارات</string>
     <string name="timer_0">المؤقت · %1$s</string>
     <string name="enter_time_manually_instead">إدخال الوقت يدويًا</string>
     <string name="manual_input_replaces_the_timer_and">سيستبدل الإدخال اليدوي وقت المؤقت وتفاصيل الجانبين.</string>
@@ -349,7 +355,6 @@
     <string name="feeding_would_end_in_the_future">ستنتهي الرضعة في المستقبل. غيّر وقت البدء.</string>
     <string name="amount_optional">الكمية • اختيارية</string>
     <string name="enter_0_or_more">أدخل 0 أو أكثر</string>
-    <string name="save_to_favorites_0">حفظ في المفضلة · %1$s</string>
     <string name="add_photo">إضافة صورة</string>
     <string name="replace_photo">استبدال الصورة</string>
     <string name="could_not_open_photo">تعذر فتح الصورة</string>

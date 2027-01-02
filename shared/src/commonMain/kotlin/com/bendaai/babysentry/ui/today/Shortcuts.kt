@@ -77,7 +77,7 @@ internal fun QuickSheet(m: Model, sheet: Sheet.Quick) {
                 Shortcut.entries.forEach { action ->
                     Action(action.label) { m.shortcut(child.id, action) }
                 }
-                Action(Strings.sleep) { m.edit(child = child.id, kind = Kind.DAY) }
+                Action(Strings.sleep) { m.sheet = Sheet.PickKind(sleepChild = child.id) }
             }
             TextButton({ m.sheet = Sheet.Profile(child) }) { Text(Strings.profileAndRoutine) }
         }

@@ -25,6 +25,7 @@ sealed interface Sheet {
     data class Profile(val child: Child?) : Sheet
     data class Sleep(val ids: List<String>, val opened: Long = timestamp(), val startNow: Boolean = false) : Sheet
     data class SleepChange(val event: Event, val action: SleepAction, val opened: Long = timestamp()) : Sheet
+    data class PickKind(val sleepChild: String? = null) : Sheet
     data class Editor(
         val event: Event?, val child: String?, val kind: Kind, val date: LocalDate,
         val food: Food? = null, val title: String = "", val unit: String = VolumeUnit.ML, val note: String = "",
@@ -224,8 +225,13 @@ class Model(private val db: Database, private val alerts: Alerts) {
                 kind = Kind.DIAPER
             )
 
-            Page.DIARY -> edit(kind = diaryKind ?: Kind.DAY, food = diaryFood)
-            else -> edit()
+            Page.FEED -> edit(kind = Kind.FEED)
+            Page.DIARY -> {
+                val kind = diaryKind
+                if (kind == null) sheet = Sheet.PickKind()
+                else edit(kind = kind, food = diaryFood)
+            }
+            else -> sheet = Sheet.PickKind()
         }
     }
 
@@ -251,7 +257,7 @@ class Model(private val db: Database, private val alerts: Alerts) {
             Page.FEED -> feedChild ?: family.children.firstOrNull()?.id
             else -> null
         }
-        sheet = Sheet.Editor(e, child ?: selectedChild, kind, date, food)
+        sheet = Sheet.Editor(e, e?.child ?: child ?: selectedChild, e?.kind ?: kind, date, food)
     }
 
     private var scheduled: List<Reminder>? = null

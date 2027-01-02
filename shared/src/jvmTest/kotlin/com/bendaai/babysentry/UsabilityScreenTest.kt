@@ -1,8 +1,6 @@
 package com.bendaai.babysentry
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -102,17 +100,12 @@ class UsabilityScreenTest : RussianLocaleTest() {
                         val sheet = m.sheet
                         if (sheet == null) FamilyContent(m) else MaterialTheme(colorScheme = Night) {
                             Surface(color = Night.background) {
-                                Column(
-                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                        .padding(12.dp)
-                                ) {
-                                    Panel {
-                                        when (sheet) {
-                                            is Sheet.Editor -> EventEditorScreen(m, sheet)
-                                            is Sheet.Sleep -> SleepEntryScreen(m, sheet)
-                                            is Sheet.Quick -> QuickSheet(m, sheet)
-                                            else -> error("Unexpected sheet")
-                                        }
+                                Box(Modifier.fillMaxSize().padding(12.dp)) {
+                                    when (sheet) {
+                                        is Sheet.Editor -> EventEditorScreen(m, sheet) {}
+                                        is Sheet.Sleep -> SleepEntryScreen(m, sheet) {}
+                                        is Sheet.Quick -> Panel { QuickSheet(m, sheet) }
+                                        else -> error("Unexpected sheet")
                                     }
                                 }
                             }
@@ -155,7 +148,7 @@ class UsabilityScreenTest : RussianLocaleTest() {
                     }
                     if (name == "quick-times") {
                         val labels = listOf(
-                            Strings.now0("09:47"), "09:45", "09:40", "09:35", "09:30", "09:25", "09:20"
+                            "Сейчас", "09:45", "09:40", "09:35", "09:30", "09:25", "09:20"
                         )
                         for (label in labels) {
                             val bounds = buttons(label).single().boundsInRoot
@@ -256,6 +249,7 @@ class UsabilityScreenTest : RussianLocaleTest() {
             m.tab(Page.DIARY)
             m.filter = b.id
             m.diaryDate = date.shift(-2)
+            m.diaryKind = Kind.DAY
             m.addEntry()
             capture("past", 360, 800)
         } finally {

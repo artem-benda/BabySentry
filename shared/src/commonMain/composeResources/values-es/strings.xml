@@ -226,6 +226,15 @@
     <string name="add_milestone">Añadir hito</string>
     <string name="add_activity">Añadir actividad</string>
     <string name="add_sleep">Añadir sueño</string>
+    <string name="choose_event_child">Elige un niño</string>
+    <string name="add_nap">Añadir siesta</string>
+    <string name="add_night_sleep">Añadir sueño nocturno</string>
+    <string name="add_diaper">Añadir cambio de pañal</string>
+    <string name="food_kind">Tipo de toma</string>
+    <string name="favorites_and_recent">Favoritos y recientes</string>
+    <string name="favorite_label">Favorito</string>
+    <string name="recent_label">Reciente</string>
+    <string name="save_favorite">Guardar en favoritos</string>
     <string name="add_entry">Añadir registro</string>
     <string name="grams">g</string>
     <string name="could_not_update_notifications_check_permissions">Error al actualizar notificaciones. Revisa los permisos.</string>
@@ -320,8 +329,6 @@
     <string name="no_entries_yet">Sin registros aún</string>
     <string name="no_results">Sin resultados</string>
     <string name="show_more_0_left">Ver más · quedan %1$s</string>
-    <string name="favorites_0">Favoritos · %1$s</string>
-    <string name="recent_0">Recientes · %1$s</string>
     <string name="enter_start_time">Indica el inicio</string>
     <string name="start_is_in_the_future">Inicio en el futuro</string>
     <string name="before_birth">Antes del nacimiento</string>
@@ -339,7 +346,6 @@
     <string name="first_word">Primera palabra</string>
     <string name="monthly_photo">Foto del mes</string>
     <string name="name">Nombre</string>
-    <string name="all_options">Todas las opciones</string>
     <string name="timer_0">Temporizador · %1$s</string>
     <string name="enter_time_manually_instead">Introducir tiempo manualmente</string>
     <string name="manual_input_replaces_the_timer_and">La entrada manual sustituye al temporizador y al desglose por lado.</string>
@@ -349,7 +355,6 @@
     <string name="feeding_would_end_in_the_future">La toma terminaría en el futuro. Cambia el inicio.</string>
     <string name="amount_optional">Cantidad • opcional</string>
     <string name="enter_0_or_more">Introduce 0 o más</string>
-    <string name="save_to_favorites_0">Guardar en favoritos · %1$s</string>
     <string name="add_photo">Añadir foto</string>
     <string name="replace_photo">Cambiar foto</string>
     <string name="could_not_open_photo">No se pudo abrir la foto</string>
