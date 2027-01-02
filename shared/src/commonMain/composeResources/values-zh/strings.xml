@@ -524,7 +524,10 @@
     <string name="quick_time_selection">快速选择时间</string>
     <string name="intervals_in_minutes_entry_buttons_show">间隔以分钟计，按钮显示具体时间。</string>
     <string name="interval_minutes">%1$s · %2$s 分钟</string>
-    <string name="round_to_5_minute_intervals">按 5 分钟取整</string>
+    <string name="add_interval">添加间隔</string>
+    <string name="quick_interval_range">请输入 1 到 %1$s 之间的整数。</string>
+    <string name="duplicate_interval">此间隔已存在。</string>
+    <string name="round_to_5_minute_intervals">仅当间隔为 5 分钟的倍数时取整</string>
     <string name="current_options">当前选项 · </string>
     <string name="reporting_day_boundary">报告日分界</string>
     <string name="end_of_day">一天结束时间</string>

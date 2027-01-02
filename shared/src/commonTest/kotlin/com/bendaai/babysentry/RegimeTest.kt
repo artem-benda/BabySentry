@@ -34,6 +34,37 @@ class RegimeTest : RussianLocaleTest() {
     }
 
     @Test
+    fun customIntervalsStayInThePastAndAvoidDuplicateButtons() {
+        val now = at("00:02") + 30
+        val custom = f.copy(intervals = listOf(1, 2, 5, 7, 45, 90))
+        assertEquals(
+            listOf("00:02", "00:01", "00:00", "23:55", "23:20", "22:35"),
+            custom.quickTimes(now).map { it.hm(f.zone) }
+        )
+        assertEquals(
+            listOf("00:02", "00:01", "00:00", "23:57", "23:55", "23:17", "22:32"),
+            custom.copy(roundTimes = false).quickTimes(now).map { it.hm(f.zone) }
+        )
+        assertEquals(listOf(now), f.copy(intervals = emptyList()).quickTimes(now))
+    }
+
+    @Test
+    fun intervalChangesPreserveDisabledChoicesAndRejectDuplicates() {
+        val now = at("10:30")
+        val custom = f.changeInterval(null, 45).changeInterval(10, 10, enabled = false)
+        val edited = custom.changeInterval(10, 7).changeInterval(45, 60).changeInterval(15, null)
+        assertEquals(listOf(5, 20, 25, 30, 60), edited.intervals)
+        assertEquals(listOf(7), edited.disabledIntervals)
+        assertEquals(listOf(5, 7, 20, 25, 30, 60), edited.allIntervals)
+        edited.validate(now)
+        assertEquals(edited.allIntervals, edited.changeInterval(7, 7, enabled = true).intervals)
+        assertEquals(edited.intervals, edited.changeInterval(7, null).allIntervals)
+        for (invalid in listOf(-1, 0, 7, 30, 1441)) {
+            assertFailsWith<IllegalArgumentException> { edited.changeInterval(null, invalid).validate(now) }
+        }
+    }
+
+    @Test
     fun adaptiveIntervalRespectsManualModeAndIgnoresOldDays() {
         val history = (-4..0).flatMap { day ->
             listOf(nap(at("08:00", day), 60), nap(at("10:30", day), 60))

@@ -19,11 +19,16 @@ class SharedLogicDesktopTest {
             try {
                 val old = Family(children = listOf(child), intervals = intervals)
                 Database(file.path).use { it.save(it.load(), old, timestamp()) }
-                BundledSQLiteDriver().open(file.path).use { it.execSQL("PRAGMA user_version=4") }
+                BundledSQLiteDriver().open(file.path).use {
+                    it.execSQL("UPDATE family SET payload=json_remove(payload, '$.disabledIntervals')")
+                    it.execSQL("PRAGMA user_version=4")
+                }
                 Database(file.path).use { db ->
                     val upgraded = db.load()
                     val expected = if (intervals == defaults) quickTimeIntervals else custom
-                    assertEquals(old.copy(intervals = expected), upgraded)
+                    assertEquals(old.copy(intervals = expected, disabledIntervals = quickTimeIntervals - expected.toSet()), upgraded)
+                    assertEquals(quickTimeIntervals, upgraded.allIntervals)
+                    upgraded.validate(timestamp())
                     db.save(upgraded, old, timestamp())
                 }
                 Database(file.path).use { assertEquals(old, it.load()) }

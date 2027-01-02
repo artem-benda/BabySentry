@@ -39,7 +39,6 @@ internal data class BackupDocument(
         require(ids.size == family.children.size && ids.all { it.isNotBlank() && '/' !in it })
         require(family.children.all { it.slot in 0..2 })
         require(family.shortcuts.toSet().size == 3 && family.shortcuts.size == 3)
-        require(family.intervals.all { it in quickTimeIntervals })
         require(ids.containsAll(family.snoozed.keys))
         for (key in family.confirmed) {
             require(key.substringBefore('/') in ids && '/' in key)

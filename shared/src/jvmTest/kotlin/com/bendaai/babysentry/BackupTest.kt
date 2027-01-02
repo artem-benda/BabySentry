@@ -27,6 +27,7 @@ class BackupTest {
     private val jpeg = "/9j/2Q=="
     private val family = Family(
         zoneId = "Europe/Moscow", children = listOf(child), widgets = true, light = true,
+        intervals = listOf(3, 10, 45), disabledIntervals = listOf(7, 20),
         confirmed = setOf("${child.id}/2025-11-30"),
         events = listOf(milestone) + (1..9).map {
             Event(child = child.id, kind = Kind.DIAPER, diaper = Diaper.WET, start = now - 500)
@@ -74,6 +75,17 @@ class BackupTest {
     }
 
     @Test
+    fun previousBackupsKeepUncheckedDefaultIntervals() {
+        val root = Json.parseToJsonElement(export()).jsonObject
+        val family = root.getValue("family").jsonObject
+        val old = JsonObject((family - "disabledIntervals") + ("intervals" to JsonArray(listOf(JsonPrimitive(10)))))
+        read(JsonObject(root + ("family" to old)).toString()).use {
+            assertEquals(listOf(10), it.document.family.intervals)
+            assertEquals(quickTimeIntervals, it.document.family.allIntervals)
+        }
+    }
+
+    @Test
     fun invalidIncompleteAndNewerBackupsAreRejected() {
         val text = export()
         val root = Json.parseToJsonElement(text).jsonObject
@@ -90,6 +102,8 @@ class BackupTest {
             text.replace(jpeg, "not-base64"),
             text.replace("2025-11-30", "bad-date"),
             replaceFamily("events", duplicate),
+            replaceFamily("intervals", JsonArray(listOf(JsonPrimitive(7)))),
+            replaceFamily("disabledIntervals", JsonArray(listOf(JsonPrimitive(0)))),
             replaceFamily("events", JsonArray(emptyList())),
             replaceFamily("children", JsonArray(emptyList())),
             JsonObject(root + ("photos" to JsonArray(emptyList()))).toString()

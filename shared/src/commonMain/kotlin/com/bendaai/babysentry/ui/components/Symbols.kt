@@ -15,6 +15,8 @@ import com.bendaai.babysentry.domain.sleep.Shortcut
 
 internal enum class Symbol(val path: String) {
     CHECK("M4 12 L10 18 L20 6"),
+    EDIT("M4 16 L16 4 Q17 3 18 4 L20 6 Q21 7 20 8 L8 20 L3 21 Z M14 6 L18 10"),
+    DELETE("M3 6 H21 M9 6 V3 H15 V6 M5 6 L6 21 H18 L19 6 M10 10 V17 M14 10 V17"),
     UNDO("M9 5 L3 11 L9 17 M4 11 H15 A6 6 0 0 1 21 17 V19"),
     HOME("M3 10 L12 3 L21 10 V20 H15 V14 H9 V20 H3 Z"),
     BOTTLE("M8 9 H16 V19 Q16 21 14 21 H10 Q8 21 8 19 Z M7 9 V6 H17 V9 Z M10 6 V4 A2 2 0 0 1 14 4 V6 M8 13 H12 M8 17 H11"),

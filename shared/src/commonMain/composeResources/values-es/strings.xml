@@ -524,7 +524,10 @@
     <string name="quick_time_selection">Selección rápida de hora</string>
     <string name="intervals_in_minutes_entry_buttons_show">Intervalos en minutos. Los botones muestran la hora.</string>
     <string name="interval_minutes">%1$s · %2$s min</string>
-    <string name="round_to_5_minute_intervals">Redondear a 5 minutos</string>
+    <string name="add_interval">Añadir intervalo</string>
+    <string name="quick_interval_range">Escribe un número entero entre 1 y %1$s.</string>
+    <string name="duplicate_interval">Este intervalo ya existe.</string>
+    <string name="round_to_5_minute_intervals">Redondear la hora para múltiplos de 5 minutos</string>
     <string name="current_options">Opciones actuales · </string>
     <string name="reporting_day_boundary">Límite del día del informe</string>
     <string name="end_of_day">Fin del día</string>

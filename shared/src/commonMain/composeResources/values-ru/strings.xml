@@ -524,7 +524,10 @@
     <string name="quick_time_selection">Быстрый выбор времени</string>
     <string name="intervals_in_minutes_entry_buttons_show">Интервалы в минутах. На кнопках записи будет время по часам.</string>
     <string name="interval_minutes">%1$s · %2$s мин</string>
-    <string name="round_to_5_minute_intervals">Круглое время с шагом 5 минут</string>
+    <string name="add_interval">Добавить интервал</string>
+    <string name="quick_interval_range">Введите целое число от 1 до %1$s.</string>
+    <string name="duplicate_interval">Такой интервал уже есть.</string>
+    <string name="round_to_5_minute_intervals">Округлять время для интервалов, кратных 5 минутам</string>
     <string name="current_options">Сейчас варианты · </string>
     <string name="reporting_day_boundary">Граница отчётных суток</string>
     <string name="end_of_day">Конец суток</string>

@@ -28,16 +28,19 @@ internal fun String.parse(zone: TimeZone, field: String, old: Long? = null): Lon
     return date.at(substringAfter(' ', ""), zone, field)
 }
 
-internal fun Family.quickTimes(opened: Long): List<Long> {
+internal fun Family.quickTime(opened: Long, minutes: Int): Long {
     val time = opened.local(zone).time
     val base = opened - time.second
-    // Round up before subtracting so the first preset precedes the current minute.
+    // Only round five-minute multiples. A shorter custom interval could otherwise be in the future.
     val remainder = time.minute % QUICK_TIME_STEP
-    val anchor = if (roundTimes && remainder != 0) {
+    val anchor = if (roundTimes && minutes % QUICK_TIME_STEP == 0 && remainder != 0) {
         base + (QUICK_TIME_STEP - remainder) * 60L
     } else base
-    return listOf(opened) + quickTimeIntervals.filter { it in intervals }.map { anchor - it * 60L }
+    return anchor - minutes * 60L
 }
+
+internal fun Family.quickTimes(opened: Long): List<Long> =
+    listOf(opened) + intervals.map { quickTime(opened, it) }.distinct().sortedDescending()
 
 private val shortMonths
     get() =
@@ -159,7 +162,8 @@ internal fun EventTimeField(
             times.forEach { time ->
                 val caption = when {
                     time == opened -> Strings.now.replaceFirstChar { it.uppercase() }
-                    family.today(time) != date -> Strings.yesterday0Formatted(time.hm(zone))
+                    family.today(time) == date.shift(-1) -> Strings.yesterday0Formatted(time.hm(zone))
+                    family.today(time) != date -> "${family.today(time).shortDate()} ${time.hm(zone)}"
                     else -> time.hm(zone)
                 }
                 PresetChip(

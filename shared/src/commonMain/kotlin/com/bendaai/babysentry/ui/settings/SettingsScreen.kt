@@ -65,23 +65,7 @@ fun SettingsScreen(m: Model) {
             m.save { it.copy(shortcuts = shortcuts) }
         }
     }
-    Panel {
-        Heading(Strings.quickTimeSelection)
-        Hint(Strings.intervalsInMinutesEntryButtonsShow)
-        quickTimeIntervals.forEach { minutes ->
-            val example = f.copy(intervals = listOf(minutes)).quickTimes(m.now).last().hm(f.zone)
-            Toggle(Strings.intervalMinutes(example, minutes), minutes in f.intervals) { enabled ->
-                m.save {
-                    val chosen = if (enabled) it.intervals + minutes else it.intervals - minutes
-                    it.copy(intervals = chosen.sorted())
-                }
-            }
-        }
-        Toggle(Strings.roundTo5MinuteIntervals, f.roundTimes) { round ->
-            m.save { it.copy(roundTimes = round) }
-        }
-        Hint(Strings.currentOptions + f.quickTimes(m.now).joinToString("   ") { it.hm(f.zone) })
-    }
+    QuickTimeSettings(m)
     Panel {
         Heading(Strings.reportingDayBoundary)
         var boundary by remember(f.boundary) { mutableStateOf(f.boundary) }

@@ -137,6 +137,7 @@ enum class Shortcut(private val text: () -> String) {
 
 internal const val QUICK_TIME_STEP = 5
 internal val quickTimeIntervals = (QUICK_TIME_STEP..30 step QUICK_TIME_STEP).toList()
+internal val quickTimeRange = 1..1440
 
 @Serializable
 data class Family(
@@ -151,7 +152,23 @@ data class Family(
     val animations: Boolean = true,
     val widgets: Boolean = false,
     val shortcuts: List<Shortcut> = listOf(Shortcut.FEED, Shortcut.DIAPER, Shortcut.TIMER),
+    // Older journals stored only the enabled subset of the six default intervals.
+    val disabledIntervals: List<Int> = quickTimeIntervals - intervals.toSet(),
 ) {
+    internal val allIntervals get() = (intervals + disabledIntervals).sorted()
+
+    internal fun changeInterval(
+        previous: Int?,
+        minutes: Int?,
+        enabled: Boolean = previous == null || previous in intervals,
+    ): Family {
+        fun update(values: List<Int>, include: Boolean): List<Int> {
+            val remaining = values.filterNot { it == previous }
+            return if (include && minutes != null) (remaining + minutes).sorted() else remaining
+        }
+        return copy(intervals = update(intervals, enabled), disabledIntervals = update(disabledIntervals, !enabled))
+    }
+
     val zone get() = TimeZone.of(zoneId)
     fun active(c: Child) = events.find { it.child == c.id && it.sleep && it.end == null }
     fun last(c: Child) =
@@ -175,6 +192,9 @@ data class Family(
 
     fun validate(now: Long) {
         parseTime(boundary, Strings.dayBoundary)
+        val options = allIntervals
+        require(options.all { it in quickTimeRange }) { Strings.quickIntervalRange(quickTimeRange.last) }
+        require(options.distinct().size == options.size) { Strings.duplicateInterval }
         require(children.size <= 3 && children.distinctBy { it.slot }.size == children.size)
         children.forEach { c ->
             require(c.name.isNotBlank()) { Strings.child0EnterAName(c.slot + 1) }

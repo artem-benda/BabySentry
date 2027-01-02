@@ -524,7 +524,10 @@
     <string name="quick_time_selection">Quick time selection</string>
     <string name="intervals_in_minutes_entry_buttons_show">Intervals in minutes. Entry buttons show clock times.</string>
     <string name="interval_minutes">%1$s · %2$s min</string>
-    <string name="round_to_5_minute_intervals">Round to 5-minute intervals</string>
+    <string name="add_interval">Add interval</string>
+    <string name="quick_interval_range">Enter a whole number from 1 to %1$s.</string>
+    <string name="duplicate_interval">This interval already exists.</string>
+    <string name="round_to_5_minute_intervals">Round times for multiples of 5 minutes</string>
     <string name="current_options">Current options · </string>
     <string name="reporting_day_boundary">Reporting day boundary</string>
     <string name="end_of_day">End of day</string>
