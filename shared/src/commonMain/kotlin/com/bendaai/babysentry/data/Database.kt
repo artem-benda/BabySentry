@@ -154,11 +154,16 @@ class Database(path: String) : AutoCloseable {
             it.bindLong(4, from)
         }
 
-    fun suggestions(child: String, kind: Kind) =
-        rows("child=? AND kind=? ORDER BY start DESC LIMIT 50") {
-            it.bindText(1, child)
-            it.bindText(2, kind.name)
+    fun suggestions(child: String, kind: Kind) = suggestions(listOf(child), kind)
+
+    internal fun suggestions(children: List<String>, kind: Kind): List<Favorite> {
+        if (children.isEmpty()) return emptyList()
+        val placeholders = children.joinToString { "?" }
+        return rows("kind=? AND child IN ($placeholders) ORDER BY start DESC LIMIT 50") { statement ->
+            statement.bindText(1, kind.name)
+            children.forEachIndexed { index, id -> statement.bindText(index + 2, id) }
         }.map { it.favorite() }.distinct()
+    }
 
     internal fun lastFeed(child: String, before: Long, breastOnly: Boolean = false): Event? {
         val types = if (breastOnly) "('BREAST')" else "('BREAST','MILK','FORMULA')"
@@ -229,7 +234,11 @@ class Database(path: String) : AutoCloseable {
     }
 
     fun save(old: Family, next: Family, now: Long, image: Pair<String, String>? = null) {
-        commit(old, next, now, revision, image)
+        saveWithPhotos(old, next, now, image?.let { mapOf(it) }.orEmpty())
+    }
+
+    internal fun saveWithPhotos(old: Family, next: Family, now: Long, photos: Map<String, String>) {
+        commit(old, next, now, revision, photos)
     }
 
     internal fun restore(backup: Backup, expectedRevision: Long, now: Long) {
@@ -245,7 +254,7 @@ class Database(path: String) : AutoCloseable {
 
     private fun commit(
         old: Family, next: Family, now: Long, expectedRevision: Long,
-        image: Pair<String, String>? = null, backup: Backup? = null,
+        photos: Map<String, String> = emptyMap(), backup: Backup? = null,
     ) {
         db.execSQL("BEGIN IMMEDIATE")
         try {
@@ -272,8 +281,9 @@ class Database(path: String) : AutoCloseable {
                 (next.confirmed - old.confirmed).forEach { confirm(next, it, now) }
                 for (id in before.keys + after.keys) {
                     val event = after[id]
-                    if (image?.first == id && event?.hasPhoto == true) {
-                        setPhoto(id, image.second)
+                    val photoData = photos[id]
+                    if (photoData != null && event?.hasPhoto == true) {
+                        setPhoto(id, photoData)
                     } else if (before[id]?.hasPhoto == true && event?.hasPhoto != true) {
                         setPhoto(id, null)
                     } else if (event?.hasPhoto == true && before[id]?.hasPhoto != true) {

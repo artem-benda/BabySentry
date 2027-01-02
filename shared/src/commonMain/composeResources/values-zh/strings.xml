@@ -226,7 +226,9 @@
     <string name="add_milestone">添加里程碑</string>
     <string name="add_activity">添加活动</string>
     <string name="add_sleep">添加睡眠</string>
-    <string name="choose_event_child">请选择孩子</string>
+    <string name="choose_event_children">选择一个或多个孩子</string>
+    <string name="shared_event_details">将为每个孩子分别保存相同内容的记录。</string>
+    <string name="save_for_children">为 %1$s 个孩子保存</string>
     <string name="add_nap">添加小睡</string>
     <string name="add_night_sleep">添加夜间睡眠</string>
     <string name="add_diaper">添加换尿布记录</string>

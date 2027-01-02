@@ -23,6 +23,9 @@ import kotlin.test.*
 class EventEditorScreenTest : RussianLocaleTest() {
     private val child = Child(name = "Миша", birth = "2024-01-01", slot = 0, diet = Diet.FORMULA)
 
+    private val sibling = child.copy(id = uid(), name = "Саша", slot = 1)
+    private val third = child.copy(id = uid(), name = "Лена", slot = 2)
+
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
 
@@ -65,20 +68,35 @@ class EventEditorScreenTest : RussianLocaleTest() {
         }
 
     @Test
-    fun generalAddPicksOneKindAndSavesEveryKindForTheOnlyChild() {
+    fun generalAddPicksOneKindAndSavesEveryKindForTheOnlyChild() = checkEveryKind(listOf(child))
+
+    @Test
+    fun sharedEntrySavesEveryKindForBothChildrenWithIndependentUndo() =
+        checkEveryKind(listOf(child, sibling))
+
+    private fun checkEveryKind(children: List<Child>) {
         for (kind in Kind.entries) {
             Database(":memory:").use { db ->
-                val m = Model(db, object : Alerts {})
-                assertTrue(m.save { it.copy(children = listOf(child)) })
+                val photo = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                val m = Model(db, object : Alerts {
+                    override fun pickPhoto(result: (String?) -> Unit) = result(photo)
+                })
+                assertTrue(m.save { it.copy(children = children) })
                 m.now = m.family.today(m.now).shift(-1).at("14:23", m.family.zone)
                 m.addEntry()
                 val scene = scene(m)
                 try {
                     assertIs<Sheet.PickKind>(m.sheet)
                     scene.nodes()
-                    if (kind == Kind.DAY) scene.capture("event-picker")
+                    if (kind == Kind.DAY && children.size == 1) scene.capture("event-picker")
                     scene.tap(kind.label)
                     assertEquals(kind, assertIs<Sheet.Editor>(m.sheet).kind)
+                    if (children.size > 1) {
+                        assertTrue(SemanticsProperties.Disabled in scene.buttons(Strings.save).single().config)
+                        children.forEach { scene.tap(it.name) }
+                    } else {
+                        assertTrue(scene.buttons(child.name).isEmpty())
+                    }
                     val nodes = scene.nodes()
                     assertTrue(nodes.any { node ->
                         SemanticsProperties.Heading in node.config &&
@@ -103,12 +121,29 @@ class EventEditorScreenTest : RussianLocaleTest() {
                     }
                     scene.tap("14:05")
                     scene.nodes()
-                    scene.capture("event-${kind.name.lowercase()}")
-                    scene.tap(Strings.save)
+                    if (children.size == 1) {
+                        scene.capture("event-${kind.name.lowercase()}")
+                        scene.tap(Strings.save)
+                    } else {
+                        if (kind == Kind.MILESTONE) scene.tap(Strings.addPhoto)
+                        scene.tap(Strings.saveForChildren(children.size))
+                    }
                     assertNull(m.error)
                     assertNull(m.sheet)
                     val event = db.journal(child.id, listOf(kind)).single()
                     assertEquals("14:05", event.start.hm(m.family.zone))
+                    if (children.size > 1) {
+                        val other = db.journal(sibling.id, listOf(kind)).single()
+                        assertNotEquals(event.id, other.id)
+                        assertEquals(event.copy(id = other.id, child = sibling.id), other)
+                        assertEquals(2, m.undoNotices.size)
+                        if (kind == Kind.MILESTONE) assertEquals(photo, db.photo(event.id))
+                        m.undo(m.undoNotices.single { it.change.childId == child.id })
+                        assertNull(db.event(event.id))
+                        assertNull(db.photo(event.id))
+                        assertEquals(other, db.event(other.id))
+                        if (kind == Kind.MILESTONE) assertEquals(photo, db.photo(other.id))
+                    }
                     when (kind) {
                         Kind.GROWTH -> assertEquals(8.5, event.measurements?.weight)
                         Kind.ACTIVITY -> assertEquals("Прогулка", event.title)
@@ -120,6 +155,99 @@ class EventEditorScreenTest : RussianLocaleTest() {
                 } finally {
                     scene.close()
                 }
+            }
+        }
+    }
+
+    @Test
+    fun sharedFeedingPreservesDraftAndUpdatesFavoritesOnlyForSelectedChildren() {
+        Database(":memory:").use { db ->
+            val m = Model(db, object : Alerts {})
+            val now = m.family.today(m.now).shift(-1).at("14:23", m.family.zone)
+            val preset = Event(child = sibling.id, kind = Kind.FEED, food = Food.MILK, amount = 90.0, start = now - 60)
+            val second = sibling.copy(favorites = listOf(preset.favorite()))
+            assertTrue(m.save { it.copy(children = listOf(child, second, third)) })
+            m.now = now
+            m.edit(child = child.id, kind = Kind.FEED)
+            val scene = scene(m, 390, 800)
+            try {
+                scene.tap("14:10")
+                scene.tap(second.name)
+                scene.tap(third.name)
+                assertEquals(1, scene.buttons(Strings.saveForChildren(3)).size)
+                scene.tap(second.name)
+                val amount = scene.nodes().first { SemanticsActions.SetText in it.config }
+                assertTrue(amount.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("120")))
+                scene.tap(Strings.saveFavorite)
+                scene.nodes()
+                scene.capture("event-multiple")
+                scene.tap(Strings.saveForChildren(2))
+                assertNull(m.error)
+                val saved = db.load()
+                assertEquals(setOf(child.id, third.id), saved.events.map { it.child }.toSet())
+                assertTrue(saved.events.all { it.amount == 120.0 && it.start.hm(saved.zone) == "14:10" })
+                assertEquals(second, saved.children[1])
+                assertEquals(listOf(saved.events.first().favorite()), saved.children.first().favorites)
+                assertEquals(saved.children.first().favorites, saved.children.last().favorites)
+                m.edit(saved.events.first())
+                assertEquals(3, scene.nodes().count { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton })
+                scene.tap(Strings.save)
+                assertEquals(2, db.load().events.size)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
+    fun favoriteFromOneChildCanFillAllThreeEntriesWithoutChangingOtherFavorites() {
+        Database(":memory:").use { db ->
+            val m = Model(db, object : Alerts {})
+            val item = Event(child = sibling.id, kind = Kind.ACTIVITY, title = "Прогулка", start = m.now)
+            val children = listOf(child, sibling.copy(favorites = listOf(item.favorite())), third)
+            assertTrue(m.save { it.copy(children = children) })
+            m.edit(kind = Kind.ACTIVITY)
+            val scene = scene(m)
+            try {
+                children.forEach { scene.tap(it.name) }
+                scene.tap(item.title)
+                scene.tap(Strings.saveForChildren(3))
+                assertNull(m.error)
+                val saved = db.load()
+                assertEquals(children, saved.children)
+                assertEquals(3, saved.events.size)
+                assertEquals(children.map { it.id }.toSet(), saved.events.map { it.child }.toSet())
+                assertTrue(saved.events.all { it.title == item.title })
+                assertEquals(3, m.undoNotices.size)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
+    fun conflictingSleepLeavesAllChildrenUnchangedUntilSelectionIsCorrected() {
+        Database(":memory:").use { db ->
+            val m = Model(db, object : Alerts {})
+            val existing = Event(child = sibling.id, kind = Kind.DAY, start = m.now - 3600)
+            assertTrue(m.save { it.copy(children = listOf(child, sibling), events = listOf(existing)) })
+            m.edit(child = child.id, kind = Kind.NIGHT)
+            val scene = scene(m)
+            try {
+                scene.tap(sibling.name)
+                scene.tap(Strings.saveForChildren(2))
+                assertNotNull(m.error)
+                assertIs<Sheet.Editor>(m.sheet)
+                assertEquals(listOf(existing), db.load().events)
+                assertTrue(m.undoNotices.isEmpty())
+                m.error = null
+                scene.tap(sibling.name)
+                scene.tap(Strings.save)
+                assertNull(m.error)
+                assertEquals(Kind.NIGHT, db.load().active(child)?.kind)
+                assertEquals(existing, db.load().active(sibling))
+            } finally {
+                scene.close()
             }
         }
     }
@@ -181,8 +309,11 @@ class EventEditorScreenTest : RussianLocaleTest() {
                 assertTrue(controls.any { SemanticsProperties.HorizontalScrollAxisRange in it.config })
                 scene.capture("event-feeding")
                 scene.tap("Саша")
+                assertEquals(3, presets().size)
+                scene.tap("Миша")
                 assertTrue(presets().isEmpty())
                 scene.tap("Миша")
+                scene.tap("Саша")
                 scene.tap("Смесь · 100 мл")
                 scene.tap(Strings.save)
                 assertEquals(100.0, db.journal(child.id, listOf(Kind.FEED)).first().amount)

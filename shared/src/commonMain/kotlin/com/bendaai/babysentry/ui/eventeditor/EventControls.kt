@@ -4,12 +4,15 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
@@ -49,25 +52,54 @@ internal fun Kind.formTitle(editing: Boolean) = if (editing) "$label · ${String
 }
 
 @Composable
-internal fun ChildSelector(children: List<Child>, current: String?, select: (String) -> Unit) {
+internal fun ChildSelector(
+    children: List<Child>,
+    selected: Set<String>,
+    multiple: Boolean,
+    onSelection: (Set<String>) -> Unit,
+) {
     if (children.size < 2) return
-    Row(
-        Modifier.fillMaxWidth().selectableGroup()
-            .background(colors.background, RoundedCornerShape(14.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        children.forEach { child ->
-            val active = child.id == current
-            Row(
-                Modifier.weight(1f).heightIn(min = 48.dp)
-                    .background(if (active) colors.surfaceVariant else Color.Transparent, RoundedCornerShape(11.dp))
-                    .selectable(active, role = Role.RadioButton) { select(child.id) }
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(child.symbol, color = child.tint())
-                Text(child.name, color = if (active) colors.onSurface else colors.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (multiple) {
+            Hint(if (selected.size > 1) Strings.sharedEventDetails else Strings.chooseEventChildren)
+        }
+        FlowRow(
+            if (multiple) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            children.forEach { child ->
+                val active = child.id in selected
+                val tint = child.tint()
+                val shape = RoundedCornerShape(13.dp)
+                val interaction = if (multiple) {
+                    Modifier.toggleable(active, role = Role.Checkbox) { checked ->
+                        onSelection(if (checked) selected + child.id else selected - child.id)
+                    }
+                } else {
+                    Modifier.selectable(active, role = Role.RadioButton) { onSelection(setOf(child.id)) }
+                }
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
+                        .background(if (active) tint.copy(alpha = 0.14f) else colors.background)
+                        .border(1.dp, if (active) tint else colors.outlineVariant, shape)
+                        .then(interaction).padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (multiple) {
+                        Box(
+                            Modifier.size(18.dp).border(1.5.dp, tint, CircleShape)
+                                .background(if (active) tint else Color.Transparent, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (active) SymbolIcon(Symbol.CHECK, Modifier.size(16.dp), colors.background)
+                        }
+                    } else {
+                        Text(child.symbol, color = tint)
+                    }
+                    Text(child.name, color = if (active) colors.onSurface else colors.onSurfaceVariant)
+                }
             }
         }
     }
@@ -76,19 +108,22 @@ internal fun ChildSelector(children: List<Child>, current: String?, select: (Str
 @Composable
 internal fun Suggestions(
     m: Model,
-    child: Child,
+    children: List<Child>,
     kind: Kind,
     active: Favorite?,
-    apply: (Favorite, Boolean) -> Unit,
+    apply: (Favorite) -> Unit,
 ) {
-    val pinned = remember(child, kind) { child.favorites.filter { it.kind == kind }.distinct() }
-    val recent = remember(child, kind, m.historyRevision) {
-        m.suggestions(child.id, kind).filterNot { it in pinned }.take(5)
+    val ids = children.map { it.id }
+    val pinned = remember(children, kind) {
+        children.flatMap { it.favorites }.filter { it.kind == kind }.distinct()
+    }
+    val recent = remember(ids, pinned, kind, m.historyRevision) {
+        m.suggestions(ids, kind).filterNot { it in pinned }.take(5)
     }
     if (pinned.isEmpty() && recent.isEmpty()) return
     Column {
         Hint(Strings.favoritesAndRecent)
-        key(child.id) {
+        key(ids) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -107,7 +142,7 @@ internal fun Suggestions(
                                 SymbolIcon(Symbol.TIMER, Modifier.size(16.dp))
                             }
                         }
-                    ) { apply(item, saved) }
+                    ) { apply(item) }
                 }
             }
         }
@@ -162,7 +197,7 @@ internal fun EditorField(
 
 @Composable
 internal fun FeedingType(
-    child: Child,
+    preferred: List<Food>,
     food: Food?,
     modifier: Modifier = Modifier,
     select: (Food) -> Unit,
@@ -183,7 +218,6 @@ internal fun FeedingType(
             Text("▾")
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            val preferred = child.foods()
             (preferred + Food.entries).distinct().forEachIndexed { index, item ->
                 if (index == preferred.size) HorizontalDivider()
                 DropdownMenuItem(

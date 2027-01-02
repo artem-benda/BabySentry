@@ -24,17 +24,22 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
     val z = f.zone
     val old = sheet.event
     val opened = remember(sheet) { m.now }
-    var child by remember { mutableStateOf(old?.child ?: sheet.child ?: f.children.singleOrNull()?.id) }
+    var selectedIds by remember(sheet) {
+        mutableStateOf(setOfNotNull(old?.child ?: sheet.child ?: f.children.singleOrNull()?.id))
+    }
+    val selectedChildren = f.children.filter { it.id in selectedIds }
+    val draftIds = remember(sheet, f.children.map { it.id }) {
+        f.children.associate { it.id to (old?.id ?: uid()) }
+    }
     val kind = old?.kind ?: sheet.kind
-    val current = f.children.find { it.id == child }
     val supportsFavorites = kind == Kind.FEED || kind == Kind.ACTIVITY
     var start by remember { mutableStateOf(old?.start?.stamp(z) ?: "${sheet.date} ${opened.hm(z)}") }
     var end by remember { mutableStateOf(old?.end?.stamp(z).orEmpty()) }
     var title by remember { mutableStateOf(old?.title ?: sheet.title) }
     var note by remember { mutableStateOf(old?.note ?: sheet.note) }
     var selectedFood by remember { mutableStateOf(old?.food ?: sheet.food) }
-    val food = if (kind == Kind.FEED) selectedFood ?: current?.foods()?.singleOrNull() else null
-    val id = remember(sheet) { old?.id ?: uid() }
+    val preferredFoods = if (kind == Kind.FEED) selectedChildren.flatMap { it.foods() }.distinct() else emptyList()
+    val food = if (kind == Kind.FEED) selectedFood ?: preferredFoods.singleOrNull() else null
     var diaper by remember { mutableStateOf(old?.diaper) }
     val measurements = remember {
         (old?.measurements?.values ?: listOf(null, null, null)).map { it?.numberText().orEmpty() }.toMutableStateList()
@@ -55,14 +60,22 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
     val pauses = remember {
         old?.pauses.orEmpty().map { it.start.stamp(z) to it.end?.stamp(z).orEmpty() }.toMutableStateList()
     }
-    var favorite by remember(child, kind) { mutableStateOf<Boolean?>(null) }
+    var favorite by remember { mutableStateOf<Boolean?>(null) }
+    val active = Favorite(
+        kind, title, food, amount.replace(',', '.').toDoubleOrNull(),
+        unit, side, minutes.toIntOrNull()
+    )
     val from = runCatching { start.parse(z, "", old?.start) }.getOrNull()
     val until = runCatching { end.parse(z, "", old?.end) }.getOrNull()
 
     fun save() {
-        val c = current ?: return
+        if (selectedChildren.isEmpty()) return
+        val eventIds = draftIds.filterKeys { it in selectedIds }
         val attached = photo.takeIf { photoAllowed }
-        m.save(attached?.takeIf { it != originalPhoto }?.let { id to it }) {
+        val photos = if (attached != null && attached != originalPhoto) {
+            eventIds.values.associateWith { attached }
+        } else emptyMap()
+        m.saveWithPhotos(photos) { family ->
             val a = start.parse(z, Strings.start, old?.start)
             val finish = when {
                 timing != null -> a + (old.end!! - old.start)
@@ -77,57 +90,65 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
                     Strings.numberRequired(Measurements.labels[index])
                 }
             }
-            val e = Event(
-                id = id, child = c.id, kind = kind, start = a, end = finish,
-                diaper = diaper.takeIf { kind == Kind.DIAPER }, hasPhoto = attached != null,
-                measurements = if (kind == Kind.GROWTH) {
-                    Measurements(measurement(0), measurement(1), measurement(2))
-                } else null,
-                title = if (kind == Kind.MILESTONE || kind == Kind.ACTIVITY ||
-                    food in listOf(Food.MEAL, Food.DRINK, Food.PUREE)
-                ) title else "",
-                note = note, food = food,
-                nursing = timing,
-                side = timing?.sides ?: if (food == Food.BREAST) side else "",
-                amount = if (food != null && food != Food.BREAST && amount.isNotBlank())
-                    requireNotNull(amount.trim().replace(',', '.').toDoubleOrNull()) {
-                        Strings.amountEnterANumber
+            val events = eventIds.map { (childId, id) ->
+                Event(
+                    id = id, child = childId, kind = kind, start = a, end = finish,
+                    diaper = diaper.takeIf { kind == Kind.DIAPER }, hasPhoto = attached != null,
+                    measurements = if (kind == Kind.GROWTH) {
+                        Measurements(measurement(0), measurement(1), measurement(2))
                     } else null,
-                unit = if (food in listOf(Food.MILK, Food.FORMULA)) VolumeUnit.ML else unit,
-                pauses = if (kind != Kind.NIGHT) emptyList() else pauses.mapIndexed { i, p ->
-                    val prior = old?.pauses?.getOrNull(i)
-                    Pause(
-                        p.first.parse(z, Strings.pause0StartFormatted(i + 1), prior?.start),
-                        p.second.takeIf(String::isNotBlank)?.parse(z, Strings.pause0End(i + 1), prior?.end)
-                    )
-                }
-            )
-            val changed = it.change(listOf(e), m.now)
+                    title = if (kind == Kind.MILESTONE || kind == Kind.ACTIVITY ||
+                        food in listOf(Food.MEAL, Food.DRINK, Food.PUREE)
+                    ) title else "",
+                    note = note, food = food,
+                    nursing = timing,
+                    side = timing?.sides ?: if (food == Food.BREAST) side else "",
+                    amount = if (food != null && food != Food.BREAST && amount.isNotBlank())
+                        requireNotNull(amount.trim().replace(',', '.').toDoubleOrNull()) {
+                            Strings.amountEnterANumber
+                        } else null,
+                    unit = if (food in listOf(Food.MILK, Food.FORMULA)) VolumeUnit.ML else unit,
+                    pauses = if (kind != Kind.NIGHT) emptyList() else pauses.mapIndexed { i, p ->
+                        val prior = old?.pauses?.getOrNull(i)
+                        Pause(
+                            p.first.parse(z, Strings.pause0StartFormatted(i + 1), prior?.start),
+                            p.second.takeIf(String::isNotBlank)?.parse(z, Strings.pause0End(i + 1), prior?.end)
+                        )
+                    }
+                )
+            }
+            val changed = family.change(events, m.now)
             val updated = if (!supportsFavorites || favorite == null) changed else {
-                val choices = if (favorite == true) {
-                    (listOf(e.favorite()) + c.favorites).distinct()
-                } else c.favorites - e.favorite()
+                val item = events.first().favorite()
                 changed.copy(children = changed.children.map { child ->
-                    if (child.id == c.id) child.copy(favorites = choices) else child
+                    if (child.id !in eventIds) child
+                    else if (favorite == true) child.copy(favorites = (listOf(item) + child.favorites).distinct())
+                    else child.copy(favorites = child.favorites - item)
                 })
             }
-            // Preserve form indices for validation, then keep the active pause last.
-            if (e.pauses.size < 2) updated else updated.copy(
-                events = updated.events.dropLast(1) + e.copy(pauses = e.pauses.sortedBy { pause -> pause.start })
+            // Validate pauses in form order before moving the active pause to the end.
+            if (pauses.size < 2) updated else updated.copy(
+                events = updated.events.dropLast(events.size) + events.map { event ->
+                    event.copy(pauses = event.pauses.sortedBy { it.start })
+                }
             )
         }
     }
 
-    EventForm(kind.formTitle(old != null), close, ::save, enabled = current != null) {
-        if (current == null) Hint(Strings.chooseEventChild)
-        ChildSelector(f.children, child) { child = it }
-        val c = current ?: return@EventForm
+    val count = selectedChildren.size
+    EventForm(
+        kind.formTitle(old != null), close, ::save,
+        saveLabel = if (count > 1) Strings.saveForChildren(count) else Strings.save,
+        enabled = count > 0
+    ) {
+        ChildSelector(f.children, selectedIds, multiple = old == null) { ids ->
+            // Keep the displayed food and portion together when adding a sibling with another diet.
+            if (ids.size > 1 && amount.isNotBlank()) selectedFood = food
+            selectedIds = ids
+        }
+        if (count == 0) return@EventForm
         if (supportsFavorites) {
-            val active = Favorite(
-                kind, title, food, amount.replace(',', '.').toDoubleOrNull(),
-                unit, side, minutes.toIntOrNull()
-            )
-            Suggestions(m, c, kind, active) { item, pinned ->
+            Suggestions(m, selectedChildren, kind, active) { item ->
                 replaceTimer = true
                 selectedFood = item.food
                 title = item.title
@@ -135,7 +156,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
                 unit = item.unit
                 minutes = item.minutes?.toString().orEmpty()
                 side = item.side
-                favorite = pinned
+                favorite = null
             }
         }
         when (kind) {
@@ -194,7 +215,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
                 val amountError = if (invalid) Strings.enter0OrMore else null
                 RelatedFields(if (bottle) 2 else 1) { index, modifier ->
                     if (index == 0) {
-                        FeedingType(c, food, modifier) { selectedFood = it }
+                        FeedingType(preferredFoods, food, modifier) { selectedFood = it }
                     } else {
                         EditorField(
                             Strings.volumeMl, amount, modifier, KeyboardType.Decimal, amountError
@@ -236,15 +257,18 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
                 }
             }
         }
+        val startDate = from?.let(f::today) ?: sheet.date
+        val beforeBirth = selectedChildren.firstOrNull { startDate.toString() < it.birth }
         EventTimeField(
             Strings.start, opened, f, start, when {
                 start.isBlank() -> Strings.enterStartTime
                 from != null && from > m.now -> Strings.startIsInTheFuture
-                from != null && f.today(from).toString() < c.birth -> Strings.beforeBirth
+                from != null && beforeBirth != null -> {
+                    if (count > 1) Strings.entryBeforeBirth(beforeBirth.name) else Strings.beforeBirth
+                }
                 else -> null
             }
         ) { start = it }
-        val startDate = from?.let(f::today) ?: sheet.date
         if (kind == Kind.DAY || kind == Kind.NIGHT || kind == Kind.ACTIVITY) {
             EventTimeField(
                 Strings.end, opened, f, end, when {
@@ -293,7 +317,7 @@ fun EventEditorScreen(m: Model, sheet: Sheet.Editor, close: () -> Unit) {
         }
         Field(if (photoAllowed) Strings.observations else Strings.note, note) { note = it }
         if (supportsFavorites) {
-            val checked = favorite ?: (old?.favorite() in c.favorites)
+            val checked = favorite ?: selectedChildren.all { active in it.favorites }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .toggleable(checked, role = Role.Checkbox) { favorite = it },

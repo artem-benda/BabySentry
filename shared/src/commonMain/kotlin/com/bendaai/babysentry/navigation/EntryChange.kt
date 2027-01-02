@@ -52,18 +52,18 @@ internal class EntryChange(
     )
 }
 
-internal fun entryChanges(old: Family, next: Family, imageId: String?, db: Database): List<EntryChange> {
-    if (old.events == next.events && imageId == null) return emptyList()
+internal fun entryChanges(old: Family, next: Family, imageIds: Set<String>, db: Database): List<EntryChange> {
+    if (old.events == next.events && imageIds.isEmpty()) return emptyList()
     if (old.children.map { it.id } != next.children.map { it.id }) return emptyList()
     val before = old.events.associateBy { it.id }
     val after = next.events.associateBy { it.id }
-    val changed = (before.keys + after.keys).filter { before[it] != after[it] || it == imageId }
-    // A joint sleep entry creates one independently reversible change per child.
+    val changed = (before.keys + after.keys).filter { before[it] != after[it] || it in imageIds }
+    // A shared entry creates one independently reversible change per child.
     return changed.groupBy { (after[it] ?: before.getValue(it)).child }.values.map { group ->
         val previous = group.mapNotNull(before::get)
         val saved = group.mapNotNull(after::get)
         val children = (previous + saved).map { it.child }.toSet()
-        val photo = previous.firstOrNull { it.hasPhoto && (after[it.id]?.hasPhoto != true || it.id == imageId) }
+        val photo = previous.firstOrNull { it.hasPhoto && (after[it.id]?.hasPhoto != true || it.id in imageIds) }
             ?.let { row -> db.photo(row.id)?.let { row.id to it } }
         EntryChange(
             group.toSet(), previous, saved, photo,

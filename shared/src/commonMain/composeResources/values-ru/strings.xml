@@ -226,7 +226,9 @@
     <string name="add_milestone">Добавить достижение</string>
     <string name="add_activity">Добавить активность</string>
     <string name="add_sleep">Добавить сон</string>
-    <string name="choose_event_child">Выберите ребёнка</string>
+    <string name="choose_event_children">Выберите одного или нескольких детей</string>
+    <string name="shared_event_details">У каждого будет отдельная запись</string>
+    <string name="save_for_children">Сохранить для %1$s детей</string>
     <string name="add_nap">Добавить дневной сон</string>
     <string name="add_night_sleep">Добавить ночной сон</string>
     <string name="add_diaper">Смена подгузника</string>

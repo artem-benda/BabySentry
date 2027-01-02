@@ -226,7 +226,9 @@
     <string name="add_milestone">إضافة إنجاز</string>
     <string name="add_activity">إضافة نشاط</string>
     <string name="add_sleep">إضافة نوم</string>
-    <string name="choose_event_child">اختر طفلًا</string>
+    <string name="choose_event_children">اختر طفلًا واحدًا أو أكثر</string>
+    <string name="shared_event_details">سيُحفظ سجل منفصل بالبيانات نفسها لكل طفل.</string>
+    <string name="save_for_children">حفظ للأطفال المحددين (%1$s)</string>
     <string name="add_nap">إضافة قيلولة</string>
     <string name="add_night_sleep">إضافة نوم ليلي</string>
     <string name="add_diaper">إضافة تغيير حفاض</string>

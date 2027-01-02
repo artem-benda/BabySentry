@@ -113,7 +113,7 @@ class Model(
         return period(from, until).feedReport(child, feedDate, feedDays, db.lastFeed(child.id, from))
     }
 
-    fun suggestions(child: String, kind: Kind) = db.suggestions(child, kind)
+    fun suggestions(children: List<String>, kind: Kind) = db.suggestions(children, kind)
     fun firstDate() = family.children.mapNotNull { db.firstStart(it.id) }.minOrNull()?.let { family.today(it) }
 
     fun selectLanguage(language: AppLanguage?) {
@@ -315,7 +315,10 @@ class Model(
         }
     }
 
-    fun save(image: Pair<String, String>? = null, transform: (Family) -> Family): Boolean = trySave {
+    fun save(image: Pair<String, String>? = null, transform: (Family) -> Family): Boolean =
+        saveWithPhotos(image?.let { mapOf(it) }.orEmpty(), transform)
+
+    internal fun saveWithPhotos(photos: Map<String, String>, transform: (Family) -> Family): Boolean = trySave {
         now = timestamp()
         val original = when (val form = sheet) {
             is Sheet.Editor -> form.event
@@ -331,8 +334,8 @@ class Model(
             family.copy(events = family.events + original)
         } else family
         val next = transform(old)
-        val changes = entryChanges(old, next, image?.first, db)
-        db.save(old, next, now, image)
+        val changes = entryChanges(old, next, photos.keys, db)
+        db.saveWithPhotos(old, next, now, photos)
         family = db.load(now)
         historyRevision++
         if (old.zoneId != next.zoneId || old.boundary != next.boundary) {

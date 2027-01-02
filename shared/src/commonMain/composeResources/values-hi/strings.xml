@@ -226,7 +226,9 @@
     <string name="add_milestone">उपलब्धि जोड़ें</string>
     <string name="add_activity">गतिविधि जोड़ें</string>
     <string name="add_sleep">नींद जोड़ें</string>
-    <string name="choose_event_child">बच्चा चुनें</string>
+    <string name="choose_event_children">एक या ज़्यादा बच्चे चुनें</string>
+    <string name="shared_event_details">हर बच्चे के लिए इसी जानकारी के साथ अलग प्रविष्टि बनेगी।</string>
+    <string name="save_for_children">%1$s बच्चों के लिए सहेजें</string>
     <string name="add_nap">झपकी जोड़ें</string>
     <string name="add_night_sleep">रात की नींद जोड़ें</string>
     <string name="add_diaper">डायपर बदलना दर्ज करें</string>

@@ -226,7 +226,9 @@
     <string name="add_milestone">Add milestone</string>
     <string name="add_activity">Add activity</string>
     <string name="add_sleep">Add sleep</string>
-    <string name="choose_event_child">Choose a child</string>
+    <string name="choose_event_children">Choose one or more children</string>
+    <string name="shared_event_details">Each child will get a separate entry with the same details.</string>
+    <string name="save_for_children">Save for %1$s children</string>
     <string name="add_nap">Add nap</string>
     <string name="add_night_sleep">Add night sleep</string>
     <string name="add_diaper">Add diaper change</string>
