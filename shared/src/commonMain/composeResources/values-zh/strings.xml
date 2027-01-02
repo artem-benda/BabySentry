@@ -512,7 +512,9 @@
     <string name="child_0">宝宝 %1$s</string>
     <string name="child_awake">%1$s • 醒着</string>
     <string name="child_preparation">%1$s • 准备</string>
-    <string name="light_theme">浅色主题</string>
+    <string name="color_scheme">配色方案</string>
+    <string name="light_theme">浅色</string>
+    <string name="dark_theme">深色</string>
     <string name="interface_animations">界面动画</string>
     <string name="animations_disabled_by_system">系统已禁用动画</string>
     <string name="family_time_zone">家庭时区</string>

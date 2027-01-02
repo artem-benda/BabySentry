@@ -512,7 +512,9 @@
     <string name="child_0">Bebé %1$s</string>
     <string name="child_awake">%1$s • Despierto</string>
     <string name="child_preparation">%1$s • Preparación</string>
-    <string name="light_theme">Tema claro</string>
+    <string name="color_scheme">Esquema de colores</string>
+    <string name="light_theme">Claro</string>
+    <string name="dark_theme">Oscuro</string>
     <string name="interface_animations">Animaciones</string>
     <string name="animations_disabled_by_system">Animaciones desactivadas por el sistema</string>
     <string name="family_time_zone">Zona horaria familiar</string>

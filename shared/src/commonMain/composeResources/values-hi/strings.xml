@@ -512,7 +512,9 @@
     <string name="child_0">बच्चा %1$s</string>
     <string name="child_awake">%1$s • जाग रहा है</string>
     <string name="child_preparation">%1$s • तैयारी</string>
-    <string name="light_theme">हल्की थीम</string>
+    <string name="color_scheme">रंग योजना</string>
+    <string name="light_theme">लाइट</string>
+    <string name="dark_theme">डार्क</string>
     <string name="interface_animations">इंटरफ़ेस एनीमेशन</string>
     <string name="animations_disabled_by_system">सिस्टम में एनीमेशन बंद हैं</string>
     <string name="family_time_zone">परिवार का समय क्षेत्र</string>

@@ -136,8 +136,7 @@ internal fun Suggestions(
                         label, item == active, description = "$group · $label",
                         icon = {
                             if (saved) {
-                                val gold = if (colors.background == Night.background) Color(0xffffce81) else Color(0xff8a5700)
-                                Text("★", color = gold)
+                                Text("★", color = colors.tertiary)
                             } else {
                                 SymbolIcon(Symbol.TIMER, Modifier.size(16.dp))
                             }

@@ -3,6 +3,7 @@ package com.bendaai.babysentry.ui.today
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
@@ -13,7 +14,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 @Composable
-internal fun NightSky(modifier: Modifier) {
+internal fun NightSky(sky: ColorScheme, modifier: Modifier) {
     val progress = revealProgress(Unit, duration = 3200, easing = LinearEasing)
     Canvas(modifier) {
         val w = size.width
@@ -59,12 +60,12 @@ internal fun NightSky(modifier: Modifier) {
             cubicTo(w * 0.58f + drift, h * 0.33f, w * 0.7f, h * 1.12f, w, h * 0.62f)
             lineTo(w, h)
             close()
-        }, Color(0xff424e88))
+        }, sky.surface.copy(alpha = 0.52f))
         drawPath(Path().apply {
             moveTo(w * 0.25f, h)
             cubicTo(w * 0.61f - drift, h * 0.61f, w * 0.62f, h * 1.22f, w, h * 0.76f)
             lineTo(w, h)
             close()
-        }, Color(0xff303c71))
+        }, sky.background.copy(alpha = 0.65f))
     }
 }

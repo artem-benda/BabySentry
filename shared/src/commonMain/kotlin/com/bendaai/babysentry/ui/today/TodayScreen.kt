@@ -38,19 +38,20 @@ fun TodayScreen(m: Model, wide: Boolean) {
     val shared = remember(f, rhythmDate, m.now / 60) { f.sharedSleep(rhythmDate, m.now) }
     val rtl =
         androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val sky = f.palette.scheme(light = false)
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        Color(0xff212e59),
-                        Color(0xff595495),
-                        Color(0xff7470bc)
+                        sky.surface,
+                        sky.secondary.copy(alpha = 0.32f).compositeOver(sky.background),
+                        sky.primary.copy(alpha = 0.38f).compositeOver(sky.background)
                     ).let { if (rtl) it.reversed() else it }
                 )
             )
     ) {
-        NightSky(Modifier.matchParentSize().graphicsLayer { scaleX = if (rtl) -1f else 1f })
+        NightSky(sky, Modifier.matchParentSize().graphicsLayer { scaleX = if (rtl) -1f else 1f })
         FlowRow(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 60.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -21,10 +21,10 @@ fun SettingsScreen(m: Model) {
     var zone by remember(f.zoneId) { mutableStateOf(f.zoneId) }
     var deleting by remember { mutableStateOf("") }
     Heading(Strings.settings)
+    PaletteSettings(m)
     m.backups?.let { BackupPanel(it) }
     Panel {
         LanguagePicker(m)
-        Toggle(Strings.lightTheme, f.light) { light -> m.save { it.copy(light = light) } }
         Toggle(
             Strings.interfaceAnimations,
             f.animations

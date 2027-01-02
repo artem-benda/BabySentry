@@ -512,7 +512,9 @@
     <string name="child_0">Ребёнок %1$s</string>
     <string name="child_awake">%1$s • Бодрствование</string>
     <string name="child_preparation">%1$s • Подготовка</string>
-    <string name="light_theme">Светлая тема</string>
+    <string name="color_scheme">Цветовая схема</string>
+    <string name="light_theme">Светлая</string>
+    <string name="dark_theme">Тёмная</string>
     <string name="interface_animations">Анимации интерфейса</string>
     <string name="animations_disabled_by_system">Анимации отключены в системе</string>
     <string name="family_time_zone">Часовой пояс семьи</string>

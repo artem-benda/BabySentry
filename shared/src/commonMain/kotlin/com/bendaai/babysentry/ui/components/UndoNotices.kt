@@ -79,14 +79,12 @@ private fun UndoCard(model: Model, notice: UndoNotice) {
         } else ExitTransition.None
     ) {
         val tint = child.tint()
-        val dark = !model.family.light
-        val base = if (dark) Color(0xff171e35) else Color.White
         val shape = RoundedCornerShape(noticeRadius)
         val enabled = visible.targetState
         Surface(
             Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
-                .countdownBorder(dark, remaining, motion),
-            color = base, contentColor = colors.onSurface, shape = shape, shadowElevation = 6.dp
+                .countdownBorder(colors, remaining, motion),
+            color = colors.surface, contentColor = colors.onSurface, shape = shape, shadowElevation = 6.dp
         ) {
             Column(
                 Modifier.background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.12f), Color.Transparent)))
@@ -153,7 +151,7 @@ private fun UndoCard(model: Model, notice: UndoNotice) {
 }
 
 private fun Modifier.countdownBorder(
-    dark: Boolean,
+    scheme: ColorScheme,
     remaining: State<Float>,
     motion: Boolean,
 ) = drawWithCache {
@@ -167,8 +165,7 @@ private fun Modifier.countdownBorder(
     val measure = PathMeasure().apply { setPath(outline, true) }
     val segment = Path()
     val gradient = Brush.linearGradient(
-        if (dark) listOf(Color(0xffffadbc), Color(0xffb49aff), Color(0xff7daaff), Color(0xff6ae4cd))
-        else listOf(Color(0xffc54977), Color(0xff8250d1), Color(0xff416ccc), Color(0xff178a80)),
+        listOf(scheme.tertiary, scheme.secondary, scheme.primary),
         start = Offset.Zero, end = Offset(size.width, size.height)
     )
     onDrawWithContent {

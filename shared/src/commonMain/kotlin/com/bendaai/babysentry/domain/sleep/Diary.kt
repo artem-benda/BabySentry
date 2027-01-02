@@ -155,6 +155,7 @@ data class Family(
     // Older journals stored only the enabled subset of the six default intervals.
     val disabledIntervals: List<Int> = quickTimeIntervals - intervals.toSet(),
     val sleepGuide: SleepGuide = SleepGuide.WHO,
+    val paletteId: String = "babysentry",
 ) {
     internal val allIntervals get() = (intervals + disabledIntervals).sorted()
 

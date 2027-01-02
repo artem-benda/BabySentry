@@ -20,25 +20,22 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bendaai.babysentry.domain.sleep.*
 import kotlinx.datetime.*
 
-val Night = darkColorScheme(
-    background = Color(0xff0e1427), surface = Color(0xff19233b),
-    surfaceVariant = Color(0xff273950), onSurface = Color(0xfff4f6ff),
-    onBackground = Color(0xfff4f6ff), onSurfaceVariant = Color(0xffacb9d1),
-    primary = Color(0xff97e3dd), onPrimary = Color(0xff102431),
-    outlineVariant = Color(0xff303c55)
-)
-val Day = lightColorScheme(primary = Color(0xff116661), background = Color(0xffeef3fa), surface = Color.White)
 val colors @Composable get() = MaterialTheme.colorScheme
 val Child.symbol get() = listOf("●", "◆", "▲")[slot]
-@Composable fun Child.tint() = if (colors.background == Night.background)
-    listOf(Color(0xffaca2ff),Color(0xff70ddd2),Color(0xffffbc80))[slot]
-else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
+// Keep each child's identity consistent when switching palettes.
+private val darkTints = listOf(Color(0xffaca2ff), Color(0xff70ddd2), Color(0xffffbc80))
+private val lightTints = listOf(Color(0xff6042a2), Color(0xff126457), Color(0xff994611))
+
+internal val ColorScheme.childTints get() = if (background.luminance() < 0.5f) darkTints else lightTints
+
+@Composable fun Child.tint() = colors.childTints[slot]
 
 @Composable fun Heading(text: String) = Text(text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
 @Composable fun Hint(text: String) = Text(text, color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 17.sp)

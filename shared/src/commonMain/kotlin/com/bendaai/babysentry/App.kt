@@ -109,7 +109,7 @@ internal fun FamilyContent(m: Model, dialogs: @Composable () -> Unit = {}) {
 @Composable
 private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
     val motion = LocalMotion.current
-    MaterialTheme(colorScheme = if (m.family.light) Day else Night) {
+    MaterialTheme(colorScheme = m.family.palette.scheme(m.family.light)) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(
                 Modifier.safeDrawingPadding(),

@@ -512,7 +512,9 @@
     <string name="child_0">الطفل %1$s</string>
     <string name="child_awake">%1$s • مستيقظ</string>
     <string name="child_preparation">%1$s • الاستعداد</string>
-    <string name="light_theme">المظهر الفاتح</string>
+    <string name="color_scheme">نظام الألوان</string>
+    <string name="light_theme">فاتح</string>
+    <string name="dark_theme">داكن</string>
     <string name="interface_animations">حركات الواجهة</string>
     <string name="animations_disabled_by_system">الحركات معطلة في النظام</string>
     <string name="family_time_zone">توقيت الأسرة</string>

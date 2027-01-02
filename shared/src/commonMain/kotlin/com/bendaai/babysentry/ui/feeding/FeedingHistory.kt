@@ -43,7 +43,7 @@ internal fun FeedingHistory(m: Model, child: Child) {
             Hint(Strings.noBreastfeedingFormulaOrExpressedMilk)
         } else {
             val formulaColor = colors.primary
-            val milkColor = if (f.light) Color(0xff6042a2) else Color(0xffbdb0ff)
+            val milkColor = colors.secondary
             Text(
                 Strings.bottles0Ml((total.formula + total.milk).shortNumber()),
                 fontSize = 19.sp,

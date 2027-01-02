@@ -512,7 +512,9 @@
     <string name="child_0">Child %1$s</string>
     <string name="child_awake">%1$s • Awake</string>
     <string name="child_preparation">%1$s • Preparation</string>
-    <string name="light_theme">Light theme</string>
+    <string name="color_scheme">Color scheme</string>
+    <string name="light_theme">Light</string>
+    <string name="dark_theme">Dark</string>
     <string name="interface_animations">Interface animations</string>
     <string name="animations_disabled_by_system">Animations disabled by system</string>
     <string name="family_time_zone">Family time zone</string>

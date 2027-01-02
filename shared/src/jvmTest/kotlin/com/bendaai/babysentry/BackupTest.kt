@@ -28,7 +28,7 @@ class BackupTest {
     private val family = Family(
         zoneId = "Europe/Moscow", children = listOf(child), widgets = true, light = true,
         intervals = listOf(3, 10, 45), disabledIntervals = listOf(7, 20),
-        sleepGuide = SleepGuide.NSF,
+        sleepGuide = SleepGuide.NSF, paletteId = "nord",
         confirmed = setOf("${child.id}/2025-11-30"),
         events = listOf(milestone) + (1..9).map {
             Event(child = child.id, kind = Kind.DIAPER, diaper = Diaper.WET, start = now - 500)

@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import com.bendaai.babysentry.domain.sleep.Shortcut
 
 internal enum class Symbol(val path: String) {
+    SUN("M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6.4 6.4 M17.6 17.6 L19 19 M5 19 L6.4 17.6 M17.6 6.4 L19 5"),
+    MOON("M21 13 A9 9 0 1 1 11 3 A7 7 0 0 0 21 13 Z"),
+    CHEVRON_DOWN("M6 9 L12 15 L18 9"),
     CHECK("M4 12 L10 18 L20 6"),
     EDIT("M4 16 L16 4 Q17 3 18 4 L20 6 Q21 7 20 8 L8 20 L3 21 Z M14 6 L18 10"),
     DELETE("M3 6 H21 M9 6 V3 H15 V6 M5 6 L6 21 H18 L19 6 M10 10 V17 M14 10 V17"),
