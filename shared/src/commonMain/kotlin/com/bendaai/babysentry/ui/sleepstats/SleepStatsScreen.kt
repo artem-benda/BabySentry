@@ -141,7 +141,7 @@ fun SleepStatsScreen(m: Model) {
                                     reports.forEach { (c,rows) ->
                                         val r = rows[index]
                                         val tint = c.tint()
-                                        val ref = reference(r.age,metric)
+                                        val ref = r.reference(metric)
                                         val text = "${c.name} $date " + if (r.hasSleep)
                                             format(r.value(metric).toInt(),metric) else Strings.noEntries
                                         Canvas(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }) {
@@ -179,7 +179,7 @@ fun SleepStatsScreen(m: Model) {
             }
             reports.forEach { (c,rows) ->
                 val r = rows.first { it.date == selected }
-                val ref = reference(r.age,metric)
+                val ref = r.reference(metric)
                 val value = r.value(metric)
                 Text("${c.symbol} ${c.name} · " + if (r.hasSleep) format(value.toInt(),metric) else Strings.noEntriesLabel, color = c.tint())
                 if (m.days == 1) {
@@ -216,7 +216,10 @@ fun SleepStatsScreen(m: Model) {
                         value > ref.high -> Strings.above
                         else -> Strings.matches
                     }
-                    Hint(Strings.ageReference(ref.month, range, compare))
+                    val source = if (metric == 0) "${r.guide.shortName} · " else ""
+                    Hint(source + Strings.ageReference(ref.month, range, compare))
+                } else if (metric == 0 && r.guide == SleepGuide.AASM && r.age in 0..3) {
+                    Hint(Strings.aasmStart)
                 }
             }
         }
@@ -224,7 +227,7 @@ fun SleepStatsScreen(m: Model) {
     val uri = LocalUriHandler.current
     Hint(Strings.sourcesSleepDistributionAndCountsAre)
     listOf(
-        Strings.whoSleepDuration to "https://iris.who.int/bitstream/handle/10665/382855/WHO-EURO-2025-12067-51839-79447-eng.pdf?sequence=1#page=137",
+        Strings.sleepDurationSource(f.sleepGuide.shortName) to f.sleepGuide.url,
         Strings.chopDayAndNight to "https://www.chop.edu/primary-care/infant-sleep",
         Strings.hseNaps to "https://www.hse.ie/babies-children/sleep/naps-babies-and-toddlers/",
         Strings.hseFrom6Months to "https://www2.hse.ie/babies-children/sleep/childs-sleep-needs-6-months-2-years/"

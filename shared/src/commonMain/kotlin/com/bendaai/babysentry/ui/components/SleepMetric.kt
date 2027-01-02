@@ -41,7 +41,7 @@ internal fun SleepMetric(report: Report, metric: Int, tint: Color) {
         metric == 3 -> report.count.toString()
         else -> duration(value.toLong() * 60).removeSuffix(Strings.zeroMinutesSuffix)
     }
-    val ref = reference(report.age, metric)
+    val ref = report.reference(metric)
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Hint(label)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

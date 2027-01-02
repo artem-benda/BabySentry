@@ -154,6 +154,7 @@ data class Family(
     val shortcuts: List<Shortcut> = listOf(Shortcut.FEED, Shortcut.DIAPER, Shortcut.TIMER),
     // Older journals stored only the enabled subset of the six default intervals.
     val disabledIntervals: List<Int> = quickTimeIntervals - intervals.toSet(),
+    val sleepGuide: SleepGuide = SleepGuide.WHO,
 ) {
     internal val allIntervals get() = (intervals + disabledIntervals).sorted()
 

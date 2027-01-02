@@ -2,8 +2,34 @@ package com.bendaai.babysentry.domain.sleep
 
 import com.bendaai.babysentry.Strings
 import kotlinx.datetime.*
+import kotlinx.serialization.Serializable
 
 data class Reference(val month: Int, val low: Int, val high: Int = low)
+
+// Daily sleep including naps, in minutes. See docs/BabySentry-MVP.md §2.
+@Serializable
+enum class SleepGuide(val url: String) {
+    WHO("https://www.who.int/news-room/detail/24-04-2019-to-grow-up-healthy-children-need-to-sit-less-and-play-more"),
+    NSF("https://www.thensf.org/sleep-duration-recommendations/"),
+    AASM("https://pmc.ncbi.nlm.nih.gov/articles/PMC4877308/");
+
+    val shortName get() = if (this == WHO) Strings.whoShort else name
+
+    val title
+        get() = when (this) {
+            WHO -> Strings.whoName
+            NSF -> Strings.nsfName
+            AASM -> Strings.aasmName
+        }
+
+    fun daily(age: Int): Reference? = when (age) {
+        in 0..3 -> if (this == AASM) null else Reference(0, 840, 1020)
+        in 4..11 -> Reference(4, 720, if (this == NSF) 900 else 960)
+        // Use the 1–2 year range from the first birthday, including for AASM.
+        in 12..35 -> Reference(12, 660, 840)
+        else -> null
+    }
+}
 
 fun Child.age(date: LocalDate): Int {
     val birthDate = LocalDate.parse(birth)
@@ -11,14 +37,8 @@ fun Child.age(date: LocalDate): Int {
     return if (birthDate.plus(months, DateTimeUnit.MONTH) > date) months - 1 else months
 }
 
-// Durations in minutes. Reference version 1, sources in docs/BabySentry-MVP.md §2.
-fun reference(age: Int, metric: Int): Reference? {
-    if (metric == 0) return when (age) {
-        in 0..3 -> Reference(0, 840, 1020)
-        in 4..11 -> Reference(4, 720, 960)
-        in 12..35 -> Reference(12, 660, 840)
-        else -> null
-    }
+fun reference(age: Int, metric: Int, guide: SleepGuide = SleepGuide.WHO): Reference? {
+    if (metric == 0) return guide.daily(age)
     if (age !in 0..24) return null
     val rows = when (metric) {
         1 -> listOf(
@@ -59,9 +79,10 @@ data class Report(
     val date: LocalDate, val day: Long, val night: Long, val count: Int,
     val age: Int, val finished: Boolean, val confirmed: Boolean, val regular: Boolean,
     val hasSleep: Boolean, val pauses: Int = 0,
+    val guide: SleepGuide = SleepGuide.WHO,
 ) {
     val total = day + night
-    val target = reference(age, 0)
+    val target = guide.daily(age)
     val evaluated = hasSleep && finished && confirmed && regular && target != null
     val debt = if (evaluated) (target!!.low * 60L - total).coerceAtLeast(0) else null
     val within = evaluated && total in target!!.low * 60L..target.high * 60L
@@ -76,6 +97,8 @@ data class Report(
             debt!! > 0 -> Strings.belowTargetBy + duration(debt)
             else -> Strings.aboveTargetBy + duration(total - target!!.high * 60)
         }
+
+    fun reference(metric: Int) = reference(age, metric, guide)
 
     fun value(metric: Int) = when (metric) {
         0 -> total / 60f
@@ -122,7 +145,7 @@ fun Family.report(c: Child, date: LocalDate, now: Long): Report {
     }
     return Report(
         date, day, night, count, if (c.compare) c.age(date) else -1, now >= end,
-        key(c, date) in confirmed, end - start == 86400L, day + night > 0, pauses
+        key(c, date) in confirmed, end - start == 86400L, day + night > 0, pauses, sleepGuide
     )
 }
 

@@ -28,6 +28,7 @@ class BackupTest {
     private val family = Family(
         zoneId = "Europe/Moscow", children = listOf(child), widgets = true, light = true,
         intervals = listOf(3, 10, 45), disabledIntervals = listOf(7, 20),
+        sleepGuide = SleepGuide.NSF,
         confirmed = setOf("${child.id}/2025-11-30"),
         events = listOf(milestone) + (1..9).map {
             Event(child = child.id, kind = Kind.DIAPER, diaper = Diaper.WET, start = now - 500)
@@ -71,6 +72,15 @@ class BackupTest {
             assertEquals(family, restored.copy(events = db.period(0, now + 1)))
             db.save(restored, restored.copy(light = false), now)
             assertFalse(db.load(now).light)
+        }
+    }
+
+    @Test
+    fun previousBackupsUseWhoByDefault() {
+        val root = Json.parseToJsonElement(export()).jsonObject
+        val old = JsonObject(root.getValue("family").jsonObject - "sleepGuide")
+        read(JsonObject(root + ("family" to old)).toString()).use {
+            assertEquals(SleepGuide.WHO, it.document.family.sleepGuide)
         }
     }
 

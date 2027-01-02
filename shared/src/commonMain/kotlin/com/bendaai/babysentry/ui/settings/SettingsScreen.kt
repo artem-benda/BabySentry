@@ -38,6 +38,7 @@ fun SettingsScreen(m: Model) {
             }
         }
     }
+    SleepGuideSettings(m)
     Panel {
         Heading(Strings.cardShortcuts)
         Hint(Strings.selectThreeButtonsUncheckOneTo)
