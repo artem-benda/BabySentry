@@ -4,11 +4,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -186,10 +188,17 @@ private fun FamilyScreens(m: Model, dialogs: @Composable () -> Unit) {
                             )
                         }
                         m.addLabel?.let { label ->
+                            val inset = 8.dp
+                            val outerRadius = actionCornerRadius + inset
                             Action(
                                 "＋ $label",
                                 Modifier.align(Alignment.CenterHorizontally).widthIn(max = 540.dp)
-                                    .fillMaxWidth().padding(horizontal = 12.dp),
+                                    .fillMaxWidth().padding(horizontal = 12.dp - inset)
+                                    .background(
+                                        Brush.verticalGradient(listOf(colors.surfaceVariant, colors.background)),
+                                        RoundedCornerShape(topStart = outerRadius, topEnd = outerRadius)
+                                    )
+                                    .padding(start = inset, top = inset, end = inset, bottom = 4.dp),
                                 primary = true
                             ) { m.addEntry() }
                         }

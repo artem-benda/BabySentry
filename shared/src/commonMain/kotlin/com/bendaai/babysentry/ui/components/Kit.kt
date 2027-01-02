@@ -48,6 +48,8 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
     }
 }
 
+internal val actionCornerRadius = 13.dp
+
 @Composable fun Action(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
                        enabled: Boolean = true, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
@@ -74,7 +76,7 @@ else listOf(Color(0xff6042a2),Color(0xff126457),Color(0xff994611))[slot]
         scaleX = scale.value
         scaleY = scale.value
     }, enabled = enabled, interactionSource = interactions,
-        shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(6.dp),
+        shape = RoundedCornerShape(actionCornerRadius), contentPadding = PaddingValues(6.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = background,
             contentColor = foreground
